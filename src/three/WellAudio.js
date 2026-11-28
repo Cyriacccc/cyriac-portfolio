@@ -198,6 +198,19 @@ class WellAudio {
     this.tone({ t: t + 0.12, freq: f * 5.4, duration: 0.5, peak: 0.02 });
   }
 
+  // Survol d'un écran du mur : petit « tic » cristallin (note légèrement variable)
+  playHover(variant = 0) {
+    if (!this.enabled) return;
+    const now = this.ctx.currentTime;
+    if (now - (this.lastHover ?? 0) < 0.06) return;
+    this.lastHover = now;
+    const t = now + 0.005;
+    const f = 1320 * Math.pow(2, ((variant % 5) - 2) / 12);
+    this.tone({ t, freq: f, to: f * 1.5, duration: 0.09, peak: 0.05, type: "sine", attack: 0.004 });
+    this.tone({ t, freq: f * 2, duration: 0.05, peak: 0.015, type: "triangle", attack: 0.002 });
+    this.sweep({ t, duration: 0.12, from: 2600, to: 5200, peak: 0.03, attack: 0.02, q: 2 });
+  }
+
   // Projection d'un écran vers la caméra
   playLaunch() {
     if (!this.enabled) return;

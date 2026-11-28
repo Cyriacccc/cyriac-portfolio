@@ -169,7 +169,7 @@ export class WellScene {
    * @param {Function} options.onLaunched (source) => void, après l'animation de clic
    * @param {boolean} options.mobile
    */
-  constructor(canvas, { sources, films = [], onHover, onLaunched, onLaunchStart, onRobot, onFilmPick, onFailure, mobile = false, options = {} }) {
+  constructor(canvas, { sources, films = [], onHover, onPanelHover, onLaunched, onLaunchStart, onRobot, onFilmPick, onFailure, mobile = false, options = {} }) {
     this.canvas = canvas;
     this.sources = sources;
     this.onHover = onHover;
@@ -186,6 +186,8 @@ export class WellScene {
     this.onRobot = onRobot; // () => void : clic sur le robot (chatbot)
     this.onFilmPick = onFilmPick; // (index) => void : clic sur un film voisin
     this.robotActive = false;
+    this.onPanelHover = onPanelHover; // (écran) => void : nouvel écran survolé (petit son)
+    this.lastPanel = null;
     this.hoveredMesh = null;
     this.onFailure = onFailure; // (raison) => void : rendu 3D interrompu
     this.stats = { fps: 0, frames: 0, lost: 0, error: "", gpu: "", luminance: -1, mode: "complet" };
@@ -362,6 +364,8 @@ export class WellScene {
         material.uniforms.uUvOffset.value = entry.offset;
         const mesh = new THREE.Mesh(geometry, material);
         mesh.rotation.y = (i / this.perRing) * Math.PI * 2;
+        // direction vers le centre du puits : sert à avancer l'écran au survol
+        mesh.userData.inward = new THREE.Vector3(Math.sin(mesh.rotation.y), 0, Math.cos(mesh.rotation.y));
         mesh.userData.source = source;
         mesh.userData.hover = 0;
         ring.add(mesh);
@@ -860,7 +864,17 @@ export class WellScene {
       const halfH = depth * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
       const halfW = halfH * this.camera.aspect;
       this.robot.group.position.set(halfW - (this.mobile ? 0.42 : 0.62), -halfH + (this.mobile ? 0.27 : 0.35), -depth);
-      this.robot.update(dt, { hover: this.hoveredMesh === this.robot.hitbox, active: this.robotActive, look: this.pointer.x <= 1 ? this.pointer : { x: 0, y: 0 } });
+      // CYR-1 regarde le présentateur quand celui-ci est à l'écran
+      let target = null;
+      if (this.presenter?.group.visible && this.presenter.visible > 0.5) {
+        const from = this.robot.group.position;
+        const to = this.presenter.group.position;
+        const dx = to.x - from.x;
+        const dy = to.y + 1.3 - (from.y + 0.55); // de la tête du robot à celle du présentateur
+        const dz = to.z - from.z;
+        target = { yaw: Math.atan2(dx, Math.max(0.6, -dz + 1.2)), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
+      }
+      this.robot.update(dt, { hover: this.hoveredMesh === this.robot.hitbox, active: this.robotActive, look: this.pointer.x <= 1 ? this.pointer : { x: 0, y: 0 }, target });
     }
 
     if (this.presenter) {
@@ -959,6 +973,12 @@ export class WellScene {
     if (hit === this.showcase) source = this.sources.find((s) => s.key === this.feature);
     else if (this.robot && hit === this.robot.hitbox) source = this.robotSource;
     this.hoveredMesh = hit;
+    // Nouvel écran du mur survolé : petit son (géré par la page)
+    const panelHit = hit && hit.userData.inward ? hit : null;
+    if (panelHit !== this.lastPanel) {
+      this.lastPanel = panelHit;
+      if (panelHit) this.onPanelHover?.(panelHit);
+    }
     if (source !== this.hovered) {
       this.hovered = source;
       this.canvas.style.cursor = source ? "pointer" : "";
@@ -970,6 +990,10 @@ export class WellScene {
       if (mesh.userData.hover !== goal || mesh.userData.hover > 0.001) {
         mesh.userData.hover += (goal - mesh.userData.hover) * k;
         mesh.material.uniforms.uHover.value = mesh.userData.hover;
+        // L'écran survolé s'avance vers le visiteur et grossit légèrement
+        const h = mesh.userData.hover;
+        mesh.position.copy(mesh.userData.inward).multiplyScalar(h * 0.9);
+        mesh.scale.setScalar(1 + h * 0.06);
       }
     }
     this.showcase.userData.hover = (this.showcase.userData.hover ?? 0) + ((hit === this.showcase ? 1 : 0) - (this.showcase.userData.hover ?? 0)) * k;

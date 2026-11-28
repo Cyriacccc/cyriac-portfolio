@@ -256,6 +256,8 @@ export default function Home3D({ fallback }) {
           // Diagnostic : ?noblur (sans flou de vitesse), ?nohover (sans survol)
           options: { noBlur: params.has("noblur"), noHover: params.has("nohover") },
           onHover: (source) => setHoverLabel(source?.label ?? ""),
+          // petit son à chaque nouvel écran survolé (note qui varie d'un écran à l'autre)
+          onPanelHover: (panel) => wellAudio.playHover(panel.id),
           onLaunched: (source) => runTarget(source.target),
           onLaunchStart: () => {
             wellVoice.stop();

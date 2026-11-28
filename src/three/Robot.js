@@ -278,8 +278,9 @@ export class Robot {
     this.thinking = on;
   }
 
-  // hover / active : booléens ; look : direction de la souris (-1 → 1)
-  update(dt, { hover = false, active = false, look = { x: 0, y: 0 } } = {}) {
+  // hover / active : booléens ; look : direction de la souris (-1 → 1) ;
+  // target : { yaw, pitch } pour regarder quelqu'un (le présentateur), ou null
+  update(dt, { hover = false, active = false, look = { x: 0, y: 0 }, target = null } = {}) {
     this.time += dt;
     const t = this.time;
     const k = 1 - Math.pow(0.003, dt);
@@ -307,13 +308,16 @@ export class Robot {
     // Apesanteur
     this.root.position.y = Math.sin(t * 1.4) * 0.035;
     this.root.rotation.z = Math.sin(t * 0.7) * 0.07;
-    this.root.rotation.y = lerp(this.root.rotation.y, -0.25 + look.x * 0.35 + Math.sin(t * 0.5) * 0.08, k);
+    // Corps tourné vers le présentateur (de trois quarts), sinon vers la souris
+    const bodyYaw = target ? clamp(target.yaw * 0.6, -0.95, 0.95) + look.x * 0.08 : -0.25 + look.x * 0.35;
+    this.root.rotation.y = lerp(this.root.rotation.y, bodyYaw + Math.sin(t * 0.5) * 0.06, k);
     this.legs[0].rotation.x = Math.sin(t * 1.4) * 0.15;
     this.legs[1].rotation.x = Math.sin(t * 1.4 + 1.2) * 0.15;
 
     // Tête : suit la souris ; hochement, regard vers la tablette, balayage
-    let headX = -look.y * 0.25;
-    let headY = look.x * 0.2;
+    // Tête : complète le regard vers le présentateur (lève les yeux vers lui)
+    let headX = target ? clamp(-target.pitch, -0.4, 0.2) - look.y * 0.05 : -look.y * 0.25;
+    let headY = target ? clamp(target.yaw * 0.4, -0.55, 0.55) : look.x * 0.2;
     if (name === "nod" || (active && !this.thinking)) headX += Math.sin(t * (active ? 3 : 7)) * (active ? 0.06 : 0.18 * w);
     if (name === "type") headX += 0.35 * w;
     if (name === "scan") headY += Math.sin(p * Math.PI * 2) * 0.7 * w;
