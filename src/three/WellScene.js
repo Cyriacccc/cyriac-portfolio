@@ -168,7 +168,7 @@ export class WellScene {
    * @param {Function} options.onLaunched (source) => void, après l'animation de clic
    * @param {boolean} options.mobile
    */
-  constructor(canvas, { sources, onHover, onLaunched, onLaunchStart, onFailure, mobile = false }) {
+  constructor(canvas, { sources, onHover, onLaunched, onLaunchStart, onFailure, mobile = false, options = {} }) {
     this.canvas = canvas;
     this.sources = sources;
     this.onHover = onHover;
@@ -180,6 +180,8 @@ export class WellScene {
     this.onFailure = onFailure; // (raison) => void : rendu 3D interrompu
     this.stats = { fps: 0, frames: 0, lost: 0, error: "", gpu: "" };
     this.mobile = mobile;
+    // Interrupteurs de diagnostic (adresse ?noblur, ?nohover)
+    this.options = { blur: !options.noBlur, hover: !options.noHover };
 
     this.radius = 7.5;
     this.rings = mobile ? 10 : 14;
@@ -248,7 +250,7 @@ export class WellScene {
     this.camera.rotation.order = "YXZ";
     this.scene.add(this.camera);
 
-    if (!this.mobile) {
+    if (!this.mobile && this.options.blur) {
       this.composer = new EffectComposer(renderer);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       // Conversion des couleurs d'abord, puis flou / vignette / grain sur
@@ -416,21 +418,22 @@ export class WellScene {
   // Le petit bonhomme à côté de l'écran mis en avant (pas sur mobile : trop petit)
   initPresenter() {
     if (this.mobile) return;
-    this.presenter = new Presenter();
+    // À gauche de l'écran (entre le texte et l'écran), tourné vers lui
+    this.presenter = new Presenter({ screenSide: "right" });
     const g = this.presenter.group;
-    g.position.set(3.05, -0.98, -4.4);
-    g.rotation.y = -0.38;
-    g.scale.setScalar(0.95);
+    g.position.set(-0.6, -0.95, -4.4);
+    g.rotation.y = 0.42;
+    g.scale.setScalar(0.93);
     this.camera.add(g);
 
     // Éclairage du personnage, attaché à la caméra (suit la descente)
     this.camera.add(new THREE.HemisphereLight("#ffe6cc", "#1d3d99", 1.6));
     const key = new THREE.DirectionalLight("#fff4e8", 2.6);
-    key.position.set(1.2, 2.2, 1.5);
+    key.position.set(-1.6, 2.2, 1.8);
     key.target = g;
     this.camera.add(key);
     const rim = new THREE.DirectionalLight("#4f86ff", 3.2);
-    rim.position.set(4.5, 0.5, -7);
+    rim.position.set(-4.5, 0.6, -7);
     rim.target = g;
     this.camera.add(rim);
   }
@@ -480,6 +483,11 @@ export class WellScene {
       this.feature = key;
     }
     this.featureMix = key ? mix : 0;
+  }
+
+  // Le bonhomme parle (bouche, gestes) pendant la lecture de la description
+  setTalking(on) {
+    this.presenter?.setTalking(on);
   }
 
   // Changement de rubrique : le bonhomme fait glisser l'écran
@@ -643,9 +651,9 @@ export class WellScene {
     this.drum.rotation.y = this.spin;
     this.dust.rotation.y = this.spin * 0.3;
 
-    // Les vidéos accélèrent quand on plonge
-    const rate = clamp(1 + Math.abs(this.velocity) * 9, 1, 4);
-    for (const video of this.videos) if (Math.abs(video.playbackRate - rate) > 0.05) video.playbackRate = rate;
+    // (La vitesse de lecture des vidéos n'est plus modulée : les changements
+    // incessants pendant le défilement à la molette pouvaient faire renvoyer
+    // des images noires au décodeur vidéo de certaines puces graphiques.)
 
     if (this.launch) {
       this.updateLaunch(dt);
@@ -656,9 +664,9 @@ export class WellScene {
     sc.visible = mix > 0.001;
     sc.material.uniforms.uOpacity.value = mix;
     sc.material.uniforms.uHover.value = 0.75 + (sc.userData.hover ?? 0) * 0.3;
-    const size = this.mobile ? 1.55 : 2.05;
+    const size = this.mobile ? 1.55 : 1.95;
     sc.scale.setScalar(size * (0.86 + 0.14 * mix));
-    sc.position.set(this.mobile ? 0 : 0.72, this.mobile ? 0.55 : 0.32, lerp(-7.5, -4.6, mix));
+    sc.position.set(this.mobile ? 0 : 1.45, this.mobile ? 0.55 : 0.32, lerp(-7.5, -4.6, mix));
     sc.rotation.set(0, (1 - mix) * -0.35 + this.mouse.x * 0.05, 0);
     }
 
@@ -681,7 +689,7 @@ export class WellScene {
 
   updateHover(dt) {
     let hit = null;
-    if (Math.abs(this.pointer.x) <= 1 && !this.launch) {
+    if (this.options.hover && Math.abs(this.pointer.x) <= 1 && !this.launch) {
       this.raycaster.setFromCamera(this.pointer, this.camera);
       const candidates = this.showcase.visible && this.featureMix > 0.6 ? [this.showcase, ...this.panels] : this.panels;
       const hits = this.raycaster.intersectObjects(candidates, false);

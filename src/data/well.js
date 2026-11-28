@@ -80,7 +80,7 @@ export const CHAPTERS = [
     kicker: "04 — Projet personnel",
     title: "Video Assistant",
     quote: "« Moins de rushes, plus de moments. »",
-    text: "Un outil Python de vision par ordinateur qui repère les moments forts d'une vidéo grâce à un score de mouvement et génère automatiquement un best-of.",
+    text: "Un outil basé sur Python et la vision par ordinateur, conçu pour analyser une vidéo et sélectionner automatiquement des séquences potentiellement intéressantes afin de générer un Best Of.",
     action: "Découvrir le projet →",
   },
   {

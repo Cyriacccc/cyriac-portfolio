@@ -4,6 +4,7 @@ import { AnimatePresence, m } from "framer-motion";
 import { X } from "lucide-react";
 import Modal from "../components/Modal";
 import { wellAudio } from "../three/WellAudio";
+import { wellVoice } from "../three/WellVoice";
 import { GithubIcon, LinkedinIcon } from "../components/BrandIcons";
 import { CHAPTERS, FILMS, SCREEN_CHAPTERS, SCREENS } from "../data/well";
 import "../styles/home3d.css";
@@ -69,6 +70,7 @@ export default function Home3D({ fallback }) {
     wellAudio.preferred = next;
     wellAudio.setEnabled(next);
     setSoundOn(next);
+    if (!next) wellVoice.stop();
   };
 
   // Action d'une rubrique, une fois l'écran projeté
@@ -144,6 +146,9 @@ export default function Home3D({ fallback }) {
       }
     }
 
+    wellVoice.init();
+    wellVoice.onTalk = (talking) => sceneRef.current?.setTalking(talking);
+
     let frame = 0;
     let disposed = false;
     const mobile = window.matchMedia("(max-width: 760px)").matches;
@@ -151,12 +156,18 @@ export default function Home3D({ fallback }) {
     import("../three/WellScene.js")
       .then(({ WellScene }) => {
         if (disposed || !canvasRef.current) return;
+        const params = new URLSearchParams(window.location.search);
         sceneRef.current = new WellScene(canvasRef.current, {
           sources: SCREENS,
           mobile,
+          // Diagnostic : ?noblur (sans flou de vitesse), ?nohover (sans survol)
+          options: { noBlur: params.has("noblur"), noHover: params.has("nohover") },
           onHover: (source) => setHoverLabel(source?.label ?? ""),
           onLaunched: (source) => runTarget(source.target),
-          onLaunchStart: () => wellAudio.playLaunch(),
+          onLaunchStart: () => {
+            wellVoice.stop();
+            wellAudio.playLaunch();
+          },
           onFailure: (reason) => setFailure(reason),
         });
         setReady(true);
@@ -199,10 +210,14 @@ export default function Home3D({ fallback }) {
         if (now - lastSwipeRef.current > 350) {
           wellAudio.playTransition(active);
           scene?.swipe();
+          // Le bonhomme lit la description une fois le son de transition terminé
+          if (wellAudio.enabled) wellVoice.sayAfter(SCREEN_CHAPTERS[active].text, 1500);
+          else wellVoice.stop();
           lastSwipeRef.current = now;
         }
         lastScreenRef.current = active;
       } else if (active < 0 && featureMix === 0) {
+        if (lastScreenRef.current !== -1) wellVoice.stop();
         lastScreenRef.current = -1;
       }
       if (scene) wellAudio.setVelocity(scene.velocity);
@@ -241,6 +256,8 @@ export default function Home3D({ fallback }) {
       sceneRef.current?.dispose();
       sceneRef.current = null;
       wellAudio.setEnabled(false);
+      wellVoice.stop();
+      wellVoice.onTalk = null;
     };
   }, [runTarget]);
 
