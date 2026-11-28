@@ -167,11 +167,13 @@ export class WellScene {
    * @param {Function} options.onSelect (source) => void
    * @param {boolean} options.mobile
    */
-  constructor(canvas, { sources, onHover, onSelect, mobile = false }) {
+  constructor(canvas, { sources, onHover, onSelect, onFailure, mobile = false }) {
     this.canvas = canvas;
     this.sources = sources;
     this.onHover = onHover;
     this.onSelect = onSelect;
+    this.onFailure = onFailure; // (raison) => void : rendu 3D interrompu
+    this.stats = { fps: 0, frames: 0, lost: 0, error: "", gpu: "" };
     this.mobile = mobile;
 
     this.radius = 7.5;
@@ -212,6 +214,27 @@ export class WellScene {
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     renderer.setClearColor(BG);
     this.renderer = renderer;
+
+    const gl = renderer.getContext();
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    this.stats.gpu = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "inconnu";
+
+    // Le navigateur peut couper le rendu WebGL (carte graphique saturée) :
+    // on le signale au lieu de laisser un écran noir.
+    this.handleLost = (event) => {
+      event.preventDefault();
+      this.lost = true;
+      this.stats.lost += 1;
+      console.error("[Puits] Contexte WebGL perdu");
+      clearTimeout(this.lostTimer);
+      this.lostTimer = setTimeout(() => this.lost && this.onFailure?.("contexte WebGL perdu"), 2500);
+    };
+    this.handleRestored = () => {
+      this.lost = false;
+      console.warn("[Puits] Contexte WebGL rétabli");
+    };
+    this.canvas.addEventListener("webglcontextlost", this.handleLost);
+    this.canvas.addEventListener("webglcontextrestored", this.handleRestored);
 
     this.scene = new THREE.Scene();
     this.fogColor = new THREE.Color(BG);
@@ -451,7 +474,21 @@ export class WellScene {
   loop() {
     if (!this.running) return;
     requestAnimationFrame(this.loop);
+    if (this.lost) return;
+    try {
+      this.frame();
+    } catch (error) {
+      this.running = false;
+      this.stats.error = String(error?.message ?? error);
+      console.error("[Puits] Erreur de rendu :", error);
+      this.onFailure?.(this.stats.error);
+    }
+  }
+
+  frame() {
     const realDt = this.clock.getDelta();
+    this.stats.frames += 1;
+    this.stats.fps += (1 / Math.max(realDt, 0.001) - this.stats.fps) * 0.05;
     const dt = Math.min(realDt, 0.05);
     const time = this.clock.elapsedTime;
 
@@ -530,6 +567,9 @@ export class WellScene {
     this.canvas.removeEventListener("pointermove", this.handleMove);
     this.canvas.removeEventListener("pointerleave", this.handleLeave);
     this.canvas.removeEventListener("click", this.handleClick);
+    this.canvas.removeEventListener("webglcontextlost", this.handleLost);
+    this.canvas.removeEventListener("webglcontextrestored", this.handleRestored);
+    clearTimeout(this.lostTimer);
     for (const video of this.videos) {
       video.pause();
       video.removeAttribute("src");

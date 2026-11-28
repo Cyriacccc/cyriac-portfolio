@@ -56,6 +56,8 @@ export default function Home3D({ fallback }) {
   const [indexOpen, setIndexOpen] = useState(false);
   const [video, setVideo] = useState(null);
   const [hoverLabel, setHoverLabel] = useState("");
+  const [failure, setFailure] = useState("");
+  const debugRef = useRef(null);
 
   const openTarget = useCallback(
     (target) => {
@@ -104,8 +106,13 @@ export default function Home3D({ fallback }) {
           setHoverLabel(source?.label ?? "");
         },
         onSelect: (source) => openTarget(source.target),
+        onFailure: (reason) => setFailure(reason),
       });
       setReady(true);
+    }).catch((error) => {
+      // Échec du chargement de la scène (réseau, serveur de dev…) : on le dit
+      console.error("[Puits] Chargement de la scène impossible :", error);
+      if (!disposed) setFailure("chargement de la scène impossible");
     });
 
     const tick = () => {
@@ -140,6 +147,17 @@ export default function Home3D({ fallback }) {
         railItemRefs.current.forEach((item, i) => item?.classList.toggle("is-active", i === active));
       }
       if (window.scrollY > 40) setEntered(true);
+      if (debugRef.current && scene) {
+        const st = scene.stats;
+        debugRef.current.textContent =
+          `GPU : ${st.gpu}
+Images/s : ${st.fps.toFixed(0)}  (images rendues : ${st.frames})
+` +
+          `Progression : ${(p * 100).toFixed(1)} %  · défilement : ${Math.round(window.scrollY)} px
+` +
+          `Contexte perdu : ${st.lost} fois${scene.lost ? " (EN COURS)" : ""}
+Erreur : ${st.error || "aucune"}`;
+      }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -160,12 +178,27 @@ export default function Home3D({ fallback }) {
   if (useFallback) return fallback;
 
   const featureChapters = CHAPTERS.filter((c) => c.feature);
+  const debug = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug");
 
   return (
     <div className={`well-page ${ready ? "is-ready" : ""} ${entered ? "" : "is-gated"}`}>
       <canvas ref={canvasRef} className="well-canvas" aria-hidden="true" />
       {/* Ombre en bas à gauche : lisibilité du texte sur les écrans */}
       <div className="well-shade" aria-hidden="true" />
+
+      {/* Diagnostic : localhost:5173/?debug */}
+      {debug && <pre ref={debugRef} className="well-debug">Chargement de la scène…</pre>}
+
+      {/* Rendu 3D interrompu : message au lieu d'un écran noir */}
+      {failure && (
+        <div className="well-failure" role="alert">
+          <p>La 3D s'est interrompue ({failure}).</p>
+          <div>
+            <button type="button" onClick={() => window.location.reload()}>Recharger</button>
+            <a href="/classique">Version classique</a>
+          </div>
+        </div>
+      )}
 
       {/* Barre du haut */}
       <header className="well-bar">

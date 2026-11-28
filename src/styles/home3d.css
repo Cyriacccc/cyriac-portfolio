@@ -528,3 +528,61 @@
     display: none;
   }
 }
+
+/* ---------- Diagnostic (?debug) et message d'interruption ---------- */
+
+.well-debug {
+  position: fixed;
+  top: 64px;
+  left: 16px;
+  z-index: 30;
+  max-width: min(560px, calc(100vw - 32px));
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.82);
+  color: #9ff0b5;
+  font: 12px/1.5 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
+  pointer-events: none;
+}
+
+.well-failure {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 30;
+  padding: 22px 26px;
+  border: 1px solid var(--well-line);
+  border-radius: 8px;
+  background: rgba(7, 6, 10, 0.94);
+  color: var(--well-ink);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.well-failure p {
+  margin: 0 0 16px;
+}
+
+.well-failure div {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+}
+
+.well-failure button,
+.well-failure a {
+  padding: 0 0 3px;
+  border: 0;
+  border-bottom: 1px solid var(--well-ink);
+  background: none;
+  color: var(--well-ink);
+  font: inherit;
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+}
