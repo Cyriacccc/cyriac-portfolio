@@ -1,37 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { MessageCircle, Send, X, RotateCcw } from "lucide-react";
+import { ACCUEIL, MENTION, SUGGESTIONS, TexteRiche, restantsTexte, useAssistant } from "./assistantCore";
 import "../styles/assistant.css";
 
-// Assistant du portfolio : une bulle en bas à droite qui répond aux questions sur Cyriac.
-// Les réponses viennent de la fonction Vercel /api/assistant (la clé API reste sur le serveur).
-
-const SUGGESTIONS = [
-  "Quels projets en IA a-t-il réalisés ?",
-  "Quelle est sa formation ?",
-  "Comment le contacter ?",
-];
-
-const ACCUEIL =
-  "Bonjour ! Je suis l'assistant de Cyriac. Posez-moi vos questions sur son parcours, ses projets, ses compétences ou ses disponibilités. (I also speak English.)";
-
-// Affiche un texte avec le **gras** et les liens cliquables, sans jamais injecter de HTML
-function TexteRiche({ texte }) {
-  const morceaux = texte.split(/(\*\*[^*]+\*\*|https?:\/\/[^\s)]+|(?:github\.com|linkedin\.com)\/[^\s),]+|[\w.+-]+@[\w-]+\.[\w.]+)/g);
-  return morceaux.map((morceau, i) => {
-    if (/^\*\*[^*]+\*\*$/.test(morceau)) return <strong key={i}>{morceau.slice(2, -2)}</strong>;
-    if (/^[\w.+-]+@[\w-]+\.[\w.]+$/.test(morceau)) return <a key={i} href={`mailto:${morceau}`}>{morceau}</a>;
-    if (/^(https?:\/\/|github\.com|linkedin\.com)/.test(morceau)) {
-      const url = morceau.startsWith("http") ? morceau : `https://${morceau}`;
-      return <a key={i} href={url} target="_blank" rel="noreferrer">{morceau}</a>;
-    }
-    return morceau;
-  });
-}
+// Assistant du portfolio (version classique) : une bulle en bas à droite qui
+// répond aux questions sur Cyriac. La version 3D a sa propre interface
+// (WellAssistant) ; la logique est commune (assistantCore).
 
 /*
- * bubble  : affiche la bulle d'ouverture (version classique)
- * open / onClose : ouverture pilotée de l'extérieur (robot de la version 3D)
- * variant : classe CSS supplémentaire (pa-global, pa-well…)
+ * bubble  : affiche la bulle d'ouverture
+ * open / onClose : ouverture pilotée de l'extérieur
+ * variant : classe CSS supplémentaire (pa-global…)
  */
 export default function PortfolioAssistant({ bubble = true, open, onClose, variant = "" } = {}) {
   const [ouvertInterne, setOuvertInterne] = useState(false);
@@ -45,11 +24,7 @@ export default function PortfolioAssistant({ bubble = true, open, onClose, varia
     }
   };
   const extra = variant ? ` pa-${variant}` : "";
-  const [messages, setMessages] = useState([]); // [{ role: "user" | "assistant", content }]
-  const [saisie, setSaisie] = useState("");
-  const [enCours, setEnCours] = useState(false);
-  const [erreur, setErreur] = useState("");
-  const [restants, setRestants] = useState(null);
+  const { messages, saisie, setSaisie, enCours, erreur, restants, envoyer, reinitialiser } = useAssistant();
 
   const finRef = useRef(null);
   const champRef = useRef(null);
@@ -61,36 +36,6 @@ export default function PortfolioAssistant({ bubble = true, open, onClose, varia
   useEffect(() => {
     if (ouvert) champRef.current?.focus();
   }, [ouvert]);
-
-  async function envoyer(texte) {
-    const question = texte.trim();
-    if (!question || enCours) return;
-
-    const nouveaux = [...messages, { role: "user", content: question }];
-    setMessages(nouveaux);
-    setSaisie("");
-    setErreur("");
-    setEnCours(true);
-
-    try {
-      // Claude ne retient rien : on envoie toute la conversation à chaque question
-      const reponse = await fetch("/api/assistant", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: nouveaux }),
-      });
-      const data = await reponse.json().catch(() => ({}));
-      if (!reponse.ok) throw new Error(data.error || "L'assistant ne répond pas. Réessayez plus tard.");
-      setMessages([...nouveaux, { role: "assistant", content: data.reponse }]);
-      if (typeof data.restants === "number") setRestants(data.restants);
-    } catch (e) {
-      setErreur(e.message);
-      setMessages(messages); // on retire la question pour pouvoir la renvoyer
-      setSaisie(question);
-    }
-
-    setEnCours(false);
-  }
 
   if (!ouvert) {
     if (!bubble) return null;
@@ -111,7 +56,7 @@ export default function PortfolioAssistant({ bubble = true, open, onClose, varia
         </div>
         <div className="pa-actions">
           {messages.length > 0 && (
-            <button type="button" onClick={() => { setMessages([]); setErreur(""); }} aria-label="Nouvelle conversation" title="Nouvelle conversation">
+            <button type="button" onClick={reinitialiser} aria-label="Nouvelle conversation" title="Nouvelle conversation">
               <RotateCcw size={16} />
             </button>
           )}
@@ -164,9 +109,8 @@ export default function PortfolioAssistant({ bubble = true, open, onClose, varia
       </form>
 
       <p className="pa-pied">
-        Réponses générées par IA à partir du portfolio, du CV, de LinkedIn et de GitHub.
-        Les questions sont enregistrées anonymement ; vos coordonnées seulement si vous les donnez.
-        {restants !== null && ` · ${restants} question${restants > 1 ? "s" : ""} restante${restants > 1 ? "s" : ""} aujourd'hui`}
+        {MENTION}
+        {restants !== null && ` · ${restantsTexte(restants)}`}
       </p>
     </section>
   );

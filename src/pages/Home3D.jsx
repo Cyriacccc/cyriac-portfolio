@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { AnimatePresence, m } from "framer-motion";
 import { X } from "lucide-react";
 import Modal from "../components/Modal";
-import PortfolioAssistant from "../components/PortfolioAssistant";
+import WellAssistant from "../components/WellAssistant";
 import { wellAudio } from "../three/WellAudio";
 import { wellVoice } from "../three/WellVoice";
 import { GithubIcon, LinkedinIcon } from "../components/BrandIcons";
@@ -131,6 +131,8 @@ export default function Home3D({ fallback }) {
     setFilmsOpen(false);
     sceneRef.current?.release();
   };
+  const closeChat = useCallback(() => setChatOpen(false), []);
+
   const closeVideo = () => {
     setVideo(null);
     sceneRef.current?.release();
@@ -624,8 +626,8 @@ export default function Home3D({ fallback }) {
         Une question ? Cliquez sur le robot.
       </div>
 
-      {/* Chatbot du portfolio, ouvert par le robot */}
-      <PortfolioAssistant bubble={false} open={chatOpen} onClose={() => setChatOpen(false)} variant="well" />
+      {/* Chatbot du portfolio (interface spatiale propre à la 3D), ouvert par le robot */}
+      <WellAssistant open={chatOpen} onClose={closeChat} />
 
       {/* Hauteur de défilement : la descente */}
       <div className="well-scroll" aria-hidden="true" />

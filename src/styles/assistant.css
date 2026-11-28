@@ -302,8 +302,3 @@
 body.well-active .pa-global {
   display: none !important;
 }
-
-/* Fenêtre de l'assistant ouverte depuis le robot : au-dessus du robot */
-.pa-panneau.pa-well {
-  bottom: 150px;
-}
