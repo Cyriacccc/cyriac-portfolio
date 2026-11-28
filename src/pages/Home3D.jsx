@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { AnimatePresence, m } from "framer-motion";
 import { X } from "lucide-react";
 import Modal from "../components/Modal";
+import { wellAudio } from "../three/WellAudio";
 import { GithubIcon, LinkedinIcon } from "../components/BrandIcons";
 import { CHAPTERS, FILMS, SCREEN_CHAPTERS, SCREENS } from "../data/well";
 import "../styles/home3d.css";
@@ -49,11 +50,26 @@ export default function Home3D({ fallback }) {
   const [video, setVideo] = useState(null);
   const [hoverLabel, setHoverLabel] = useState("");
   const [failure, setFailure] = useState("");
+  const [soundOn, setSoundOn] = useState(false);
+  const lastScreenRef = useRef(-1);
+  const lastSwipeRef = useRef(0);
 
-  // L'écran d'entrée n'est montré qu'une fois par visite
-  useEffect(() => {
-    if (entered) sessionStorage.setItem("well-entered", "1");
-  }, [entered]);
+  // Entrée dans le puits, avec ou sans le son (choix de l'écran d'entrée)
+  const enter = (withSound) => {
+    setEntered(true);
+    wellAudio.preferred = withSound;
+    wellAudio.setEnabled(withSound);
+    setSoundOn(withSound);
+    if (withSound) wellAudio.playEntry();
+    sceneRef.current?.playIntro();
+  };
+
+  const toggleSound = () => {
+    const next = !wellAudio.enabled;
+    wellAudio.preferred = next;
+    wellAudio.setEnabled(next);
+    setSoundOn(next);
+  };
 
   // Action d'une rubrique, une fois l'écran projeté
   const runTarget = useCallback(
@@ -119,7 +135,14 @@ export default function Home3D({ fallback }) {
       sessionStorage.removeItem("well-scroll");
       window.scrollTo({ top: Number(savedScroll), behavior: "instant" });
     }
-    if (savedScroll !== null || sessionStorage.getItem("well-entered")) setEntered(true);
+    if (savedScroll !== null) {
+      setEntered(true);
+      // le son reprend s'il était activé avant d'ouvrir la page projet
+      if (wellAudio.preferred) {
+        wellAudio.setEnabled(true);
+        setSoundOn(true);
+      }
+    }
 
     let frame = 0;
     let disposed = false;
@@ -133,6 +156,7 @@ export default function Home3D({ fallback }) {
           mobile,
           onHover: (source) => setHoverLabel(source?.label ?? ""),
           onLaunched: (source) => runTarget(source.target),
+          onLaunchStart: () => wellAudio.playLaunch(),
           onFailure: (reason) => setFailure(reason),
         });
         setReady(true);
@@ -169,6 +193,20 @@ export default function Home3D({ fallback }) {
       });
       scene?.setFeature(feature, featureMix);
 
+      // Nouvelle rubrique à l'écran : son de transition + glissement par le bonhomme
+      if (active >= 0 && active !== lastScreenRef.current && featureMix > 0.35) {
+        const now = performance.now();
+        if (now - lastSwipeRef.current > 350) {
+          wellAudio.playTransition(active);
+          scene?.swipe();
+          lastSwipeRef.current = now;
+        }
+        lastScreenRef.current = active;
+      } else if (active < 0 && featureMix === 0) {
+        lastScreenRef.current = -1;
+      }
+      if (scene) wellAudio.setVelocity(scene.velocity);
+
       if (railRef.current) {
         const o = visibility(p, [0.25, 1]);
         railRef.current.style.opacity = o.toFixed(3);
@@ -202,6 +240,7 @@ export default function Home3D({ fallback }) {
       window.removeEventListener("pointermove", moveCursor);
       sceneRef.current?.dispose();
       sceneRef.current = null;
+      wellAudio.setEnabled(false);
     };
   }, [runTarget]);
 
@@ -239,6 +278,9 @@ export default function Home3D({ fallback }) {
         <nav className="well-bar-links">
           <button type="button" onClick={() => setIndexOpen(true)}>
             Index
+          </button>
+          <button type="button" onClick={toggleSound} aria-pressed={soundOn}>
+            {soundOn ? "Son activé" : "Son coupé"}
           </button>
           <a href="/classique">Version classique</a>
         </nav>
@@ -307,12 +349,25 @@ export default function Home3D({ fallback }) {
           >
             <span className="well-kicker">Cyriac Dupouey présente</span>
             <p className="well-gate-title">Le Puits</p>
-            <p className="well-gate-text">Mon portfolio, sur les murs d'un puits.</p>
-            <div className="well-gate-actions">
-              <button type="button" onClick={() => setEntered(true)}>
-                Entrer
-              </button>
-              <a href="/classique">Version classique</a>
+            <p className="well-gate-text">Choisissez votre version du portfolio.</p>
+            <div className="well-gate-choices">
+              <div className="well-gate-choice">
+                <span className="well-gate-label">Portfolio 3D</span>
+                <div className="well-gate-actions">
+                  <button type="button" onClick={() => enter(true)}>
+                    Entrer avec le son
+                  </button>
+                  <button type="button" className="is-quiet" onClick={() => enter(false)}>
+                    Entrer sans le son
+                  </button>
+                </div>
+              </div>
+              <div className="well-gate-choice">
+                <span className="well-gate-label">Portfolio classique</span>
+                <div className="well-gate-actions">
+                  <a href="/classique">Version classique →</a>
+                </div>
+              </div>
             </div>
           </m.div>
         )}

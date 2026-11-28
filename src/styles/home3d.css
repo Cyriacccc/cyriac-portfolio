@@ -253,13 +253,12 @@
 .well-rail {
   position: fixed;
   right: clamp(20px, 4vw, 48px);
-  top: 50%;
+  bottom: clamp(36px, 9vh, 96px); /* en bas : la place à droite de l'écran est pour le bonhomme */
   z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 10px;
-  transform: translateY(-50%);
+  gap: 8px;
 }
 
 .well-rail button {
@@ -681,4 +680,35 @@
 .well-film-sub {
   color: rgba(241, 236, 228, 0.6);
   font-size: 0.9rem;
+}
+
+/* ---------- Écran d'entrée : choix de la version ---------- */
+
+.well-gate-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(28px, 6vw, 80px);
+}
+
+.well-gate-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding-top: 18px;
+  border-top: 1px solid var(--well-line);
+  min-width: 240px;
+}
+
+.well-gate-label {
+  color: var(--well-ink);
+  font-family: var(--well-serif);
+  font-size: 1.5rem;
+  font-style: italic;
+}
+
+.well-gate-actions button.is-quiet {
+  border-color: var(--well-line);
+  color: var(--well-muted);
 }
