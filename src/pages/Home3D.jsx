@@ -4,12 +4,14 @@ import { AnimatePresence, m } from "framer-motion";
 import { X } from "lucide-react";
 import Modal from "../components/Modal";
 import { GithubIcon, LinkedinIcon } from "../components/BrandIcons";
-import { CHAPTERS, FEATURE_IDS, SCREENS } from "../data/well";
+import { CHAPTERS, FILMS, SCREEN_CHAPTERS, SCREENS } from "../data/well";
 import "../styles/home3d.css";
 
 /*
  * Accueil en 3D : la scène (src/three/WellScene.js, chargée à part) occupe
  * l'écran en fond ; les chapitres en HTML apparaissent au fil du défilement.
+ * Un clic sur un écran (ou sur le bouton d'un chapitre) le projette vers la
+ * caméra, puis ouvre la rubrique correspondante.
  * Sans WebGL ou avec « réduire les animations », on affiche l'accueil classique.
  */
 
@@ -26,48 +28,68 @@ function visibility(p, [a, b]) {
   return enter * leave;
 }
 
-function ChapterLink({ link }) {
-  if (link.to) {
-    return (
-      <Link to={link.to} className="well-link">
-        {link.label} <span aria-hidden="true">→</span>
-      </Link>
-    );
-  }
-  return (
-    <a href={link.href} className="well-link" {...(link.download ? { download: "" } : {})}>
-      {link.label} <span aria-hidden="true">→</span>
-    </a>
-  );
-}
+const screenOf = (key) => SCREENS.find((s) => s.key === key);
 
 export default function Home3D({ fallback }) {
   const navigate = useNavigate();
   const canvasRef = useRef(null);
+  const sceneRef = useRef(null);
   const chapterRefs = useRef([]);
   const railRef = useRef(null);
   const railItemRefs = useRef([]);
   const cursorRef = useRef(null);
-  const hoverRef = useRef(null);
+  const debugRef = useRef(null);
 
   const [useFallback, setUseFallback] = useState(false);
   const [ready, setReady] = useState(false);
   const [entered, setEntered] = useState(false);
   const [indexOpen, setIndexOpen] = useState(false);
+  const [filmsOpen, setFilmsOpen] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
   const [video, setVideo] = useState(null);
   const [hoverLabel, setHoverLabel] = useState("");
   const [failure, setFailure] = useState("");
-  const debugRef = useRef(null);
 
-  const openTarget = useCallback(
+  // L'écran d'entrée n'est montré qu'une fois par visite
+  useEffect(() => {
+    if (entered) sessionStorage.setItem("well-entered", "1");
+  }, [entered]);
+
+  // Action d'une rubrique, une fois l'écran projeté
+  const runTarget = useCallback(
     (target) => {
-      if (!target) return;
-      if (target.type === "route") navigate(target.to);
-      else if (target.type === "page") window.location.href = target.href;
-      else if (target.type === "video") setVideo(target);
+      const scene = sceneRef.current;
+      if (target.type === "route") {
+        // Au retour, on reprendra la descente à cet endroit
+        sessionStorage.setItem("well-scroll", String(Math.round(window.scrollY)));
+        navigate(target.to);
+      } else if (target.type === "external") {
+        window.open(target.href, "_blank", "noopener");
+        setTimeout(() => scene?.release(), 350);
+      } else if (target.type === "videos") {
+        setFilmsOpen(true);
+      } else if (target.type === "contact") {
+        setContactOpen(true);
+      }
     },
     [navigate]
   );
+
+  // Bouton d'un chapitre : animation 3D si la scène est là, sinon action directe
+  const openScreen = (key) => {
+    const screen = screenOf(key);
+    if (sceneRef.current) sceneRef.current.launchKey(key);
+    else runTarget(screen.target);
+  };
+
+  const closeFilms = () => {
+    setFilmsOpen(false);
+    sceneRef.current?.release();
+  };
+  const closeContact = () => {
+    setContactOpen(false);
+    sceneRef.current?.release();
+  };
 
   // Fait défiler jusqu'au début d'un chapitre
   const goToChapter = (chapter) => {
@@ -91,31 +113,38 @@ export default function Home3D({ fallback }) {
       return undefined;
     }
 
-    let scene = null;
+    // Retour d'une page projet : reprise de la descente, sans écran d'entrée
+    const savedScroll = sessionStorage.getItem("well-scroll");
+    if (savedScroll !== null) {
+      sessionStorage.removeItem("well-scroll");
+      window.scrollTo({ top: Number(savedScroll), behavior: "instant" });
+    }
+    if (savedScroll !== null || sessionStorage.getItem("well-entered")) setEntered(true);
+
     let frame = 0;
     let disposed = false;
     const mobile = window.matchMedia("(max-width: 760px)").matches;
 
-    import("../three/WellScene.js").then(({ WellScene }) => {
-      if (disposed || !canvasRef.current) return;
-      scene = new WellScene(canvasRef.current, {
-        sources: SCREENS,
-        mobile,
-        onHover: (source) => {
-          hoverRef.current = source;
-          setHoverLabel(source?.label ?? "");
-        },
-        onSelect: (source) => openTarget(source.target),
-        onFailure: (reason) => setFailure(reason),
+    import("../three/WellScene.js")
+      .then(({ WellScene }) => {
+        if (disposed || !canvasRef.current) return;
+        sceneRef.current = new WellScene(canvasRef.current, {
+          sources: SCREENS,
+          mobile,
+          onHover: (source) => setHoverLabel(source?.label ?? ""),
+          onLaunched: (source) => runTarget(source.target),
+          onFailure: (reason) => setFailure(reason),
+        });
+        setReady(true);
+      })
+      .catch((error) => {
+        // Échec du chargement de la scène (réseau, serveur de dev…) : on le dit
+        console.error("[Puits] Chargement de la scène impossible :", error);
+        if (!disposed) setFailure("chargement de la scène impossible");
       });
-      setReady(true);
-    }).catch((error) => {
-      // Échec du chargement de la scène (réseau, serveur de dev…) : on le dit
-      console.error("[Puits] Chargement de la scène impossible :", error);
-      if (!disposed) setFailure("chargement de la scène impossible");
-    });
 
     const tick = () => {
+      const scene = sceneRef.current;
       const max = document.documentElement.scrollHeight - window.innerHeight;
       const raw = max > 0 ? window.scrollY / max : 0;
       scene?.setProgress(raw);
@@ -132,31 +161,31 @@ export default function Home3D({ fallback }) {
         el.style.transform = `translate3d(0, ${((1 - o) * 26).toFixed(1)}px, 0)`;
         el.style.visibility = o < 0.01 ? "hidden" : "visible";
         el.style.pointerEvents = o > 0.6 ? "auto" : "none";
-        if (chapter.feature && o > featureMix) {
-          feature = chapter.feature;
+        if (chapter.screen && o > featureMix) {
+          feature = chapter.screen;
           featureMix = o;
-          active = FEATURE_IDS.indexOf(chapter.id);
+          active = SCREEN_CHAPTERS.indexOf(chapter);
         }
       });
       scene?.setFeature(feature, featureMix);
 
       if (railRef.current) {
-        const o = visibility(p, [0.34, 0.885]);
+        const o = visibility(p, [0.25, 1]);
         railRef.current.style.opacity = o.toFixed(3);
         railRef.current.style.pointerEvents = o > 0.6 ? "auto" : "none";
         railItemRefs.current.forEach((item, i) => item?.classList.toggle("is-active", i === active));
       }
       if (window.scrollY > 40) setEntered(true);
+
       if (debugRef.current && scene) {
         const st = scene.stats;
-        debugRef.current.textContent =
-          `GPU : ${st.gpu}
-Images/s : ${st.fps.toFixed(0)}  (images rendues : ${st.frames})
-` +
-          `Progression : ${(p * 100).toFixed(1)} %  · défilement : ${Math.round(window.scrollY)} px
-` +
-          `Contexte perdu : ${st.lost} fois${scene.lost ? " (EN COURS)" : ""}
-Erreur : ${st.error || "aucune"}`;
+        debugRef.current.textContent = [
+          `GPU : ${st.gpu}`,
+          `Images/s : ${st.fps.toFixed(0)}  (images rendues : ${st.frames})`,
+          `Progression : ${(p * 100).toFixed(1)} %  · défilement : ${Math.round(window.scrollY)} px`,
+          `Contexte perdu : ${st.lost} fois${scene.lost ? " (EN COURS)" : ""}`,
+          `Erreur : ${st.error || "aucune"}`,
+        ].join("\n");
       }
       frame = requestAnimationFrame(tick);
     };
@@ -171,13 +200,13 @@ Erreur : ${st.error || "aucune"}`;
       disposed = true;
       cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", moveCursor);
-      scene?.dispose();
+      sceneRef.current?.dispose();
+      sceneRef.current = null;
     };
-  }, [openTarget]);
+  }, [runTarget]);
 
   if (useFallback) return fallback;
 
-  const featureChapters = CHAPTERS.filter((c) => c.feature);
   const debug = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug");
 
   return (
@@ -186,7 +215,7 @@ Erreur : ${st.error || "aucune"}`;
       {/* Ombre en bas à gauche : lisibilité du texte sur les écrans */}
       <div className="well-shade" aria-hidden="true" />
 
-      {/* Diagnostic : localhost:5173/?debug */}
+      {/* Diagnostic : adresse/?debug */}
       {debug && <pre ref={debugRef} className="well-debug">Chargement de la scène…</pre>}
 
       {/* Rendu 3D interrompu : message au lieu d'un écran noir */}
@@ -194,7 +223,9 @@ Erreur : ${st.error || "aucune"}`;
         <div className="well-failure" role="alert">
           <p>La 3D s'est interrompue ({failure}).</p>
           <div>
-            <button type="button" onClick={() => window.location.reload()}>Recharger</button>
+            <button type="button" onClick={() => window.location.reload()}>
+              Recharger
+            </button>
             <a href="/classique">Version classique</a>
           </div>
         </div>
@@ -209,9 +240,6 @@ Erreur : ${st.error || "aucune"}`;
           <button type="button" onClick={() => setIndexOpen(true)}>
             Index
           </button>
-          <a href="/CV-Cyriac-Dupouey.pdf" download="CV-Cyriac-Dupouey.pdf">
-            CV
-          </a>
           <a href="/classique">Version classique</a>
         </nav>
       </header>
@@ -236,33 +264,16 @@ Erreur : ${st.error || "aucune"}`;
             {chapter.quote && <p className="well-quote">{chapter.quote}</p>}
             <p className="well-text">{chapter.text}</p>
 
-            <div className="well-actions">
-              {chapter.link && <ChapterLink link={chapter.link} />}
-              {chapter.extra && (
-                <a href={chapter.extra.href} target="_blank" rel="noopener noreferrer" className="well-link well-link-quiet">
-                  {chapter.extra.label}
-                </a>
-              )}
-              {chapter.videos?.map((v) => (
-                <button key={v.youtubeId} type="button" className="well-link" onClick={() => setVideo(v)}>
-                  {v.label} <span aria-hidden="true">▶</span>
+            {chapter.screen && (
+              <div className="well-actions">
+                <button type="button" className="well-link" onClick={() => openScreen(chapter.screen)}>
+                  {chapter.action}
                 </button>
-              ))}
-            </div>
-
-            {chapter.contact && (
-              <div className="well-contact">
-                <a href="mailto:cyriacd35@gmail.com">cyriacd35@gmail.com</a>
-                <a href="tel:+33783939893">07 83 93 98 93</a>
-                <a href="https://www.linkedin.com/in/cyriac-dupouey-341751336/" target="_blank" rel="noopener noreferrer">
-                  <LinkedinIcon size={15} /> LinkedIn
-                </a>
-                <a href="https://github.com/Cyriacccc" target="_blank" rel="noopener noreferrer">
-                  <GithubIcon size={15} /> GitHub
-                </a>
-                <a href="/CV-Cyriac-Dupouey.pdf" download="CV-Cyriac-Dupouey.pdf">
-                  Télécharger mon CV
-                </a>
+                {chapter.download && (
+                  <a href="/CV-Cyriac-Dupouey.pdf" download="CV-Cyriac-Dupouey.pdf" className="well-link well-link-quiet">
+                    Télécharger
+                  </a>
+                )}
               </div>
             )}
 
@@ -271,9 +282,9 @@ Erreur : ${st.error || "aucune"}`;
         ))}
       </main>
 
-      {/* Liste des projets à droite, pendant la descente */}
-      <nav ref={railRef} className="well-rail" aria-label="Projets" style={{ opacity: 0 }}>
-        {featureChapters.map((chapter, i) => (
+      {/* Les sept rubriques, à droite pendant la descente */}
+      <nav ref={railRef} className="well-rail" aria-label="Rubriques" style={{ opacity: 0 }}>
+        {SCREEN_CHAPTERS.map((chapter, i) => (
           <button key={chapter.id} ref={(el) => (railItemRefs.current[i] = el)} type="button" onClick={() => goToChapter(chapter)}>
             {chapter.title}
           </button>
@@ -282,7 +293,7 @@ Erreur : ${st.error || "aucune"}`;
 
       {/* Étiquette qui suit la souris au survol d'un écran */}
       <div ref={cursorRef} className={`well-cursor ${hoverLabel ? "is-visible" : ""}`} aria-hidden="true">
-        <span>Voir</span> {hoverLabel}
+        <span>Ouvrir</span> {hoverLabel}
       </div>
 
       {/* Écran d'entrée */}
@@ -296,7 +307,7 @@ Erreur : ${st.error || "aucune"}`;
           >
             <span className="well-kicker">Cyriac Dupouey présente</span>
             <p className="well-gate-title">Le Puits</p>
-            <p className="well-gate-text">Mes projets, tournant sur les murs d'un puits.</p>
+            <p className="well-gate-text">Mon portfolio, sur les murs d'un puits.</p>
             <div className="well-gate-actions">
               <button type="button" onClick={() => setEntered(true)}>
                 Entrer
@@ -324,7 +335,7 @@ Erreur : ${st.error || "aucune"}`;
             </button>
             <span className="well-kicker">Index</span>
             <ol>
-              {CHAPTERS.filter((c) => c.id !== "intro").map((chapter) => (
+              {SCREEN_CHAPTERS.map((chapter) => (
                 <li key={chapter.id}>
                   <button type="button" onClick={() => goToChapter(chapter)}>
                     <span>{chapter.kicker}</span>
@@ -339,6 +350,85 @@ Erreur : ${st.error || "aucune"}`;
                 </a>
               </li>
             </ol>
+          </Modal>
+        )}
+      </AnimatePresence>
+
+      {/* Mes vidéos : choix du film */}
+      <AnimatePresence>
+        {filmsOpen && (
+          <Modal
+            className="well-panel"
+            label="Mes vidéos"
+            onClose={closeFilms}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.35 }}
+          >
+            <div className="well-panel-inner">
+              <div className="well-panel-head">
+                <div>
+                  <span className="well-kicker">06 — Créatif</span>
+                  <p className="well-panel-title">Mes vidéos</p>
+                </div>
+                <button type="button" onClick={closeFilms} aria-label="Fermer">
+                  <X size={22} />
+                </button>
+              </div>
+              <div className="well-films">
+                {FILMS.map((film) => (
+                  <button key={film.youtubeId} type="button" className="well-film" onClick={() => setVideo(film)}>
+                    <img src={`https://i.ytimg.com/vi/${film.youtubeId}/hqdefault.jpg`} alt="" loading="lazy" />
+                    <span className="well-film-title">{film.title} ▶</span>
+                    <span className="well-film-sub">{film.subtitle}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </Modal>
+        )}
+      </AnimatePresence>
+
+      {/* Me contacter */}
+      <AnimatePresence>
+        {contactOpen && (
+          <Modal
+            className="well-panel"
+            label="Me contacter"
+            onClose={closeContact}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.35 }}
+          >
+            <div className="well-panel-inner">
+              <div className="well-panel-head">
+                <div>
+                  <span className="well-kicker">07 — Contact</span>
+                  <p className="well-panel-title">Me contacter</p>
+                </div>
+                <button type="button" onClick={closeContact} aria-label="Fermer">
+                  <X size={22} />
+                </button>
+              </div>
+              <p className="well-text">
+                Stage de fin d'études de 6 mois en IA / machine learning, à partir de février 2027.
+              </p>
+              <div className="well-contact">
+                <a href="mailto:cyriacd35@gmail.com">cyriacd35@gmail.com</a>
+                <a href="tel:+33783939893">07 83 93 98 93</a>
+                <a href="https://www.linkedin.com/in/cyriac-dupouey-341751336/" target="_blank" rel="noopener noreferrer">
+                  <LinkedinIcon size={15} /> LinkedIn
+                </a>
+                <a href="https://github.com/Cyriacccc" target="_blank" rel="noopener noreferrer">
+                  <GithubIcon size={15} /> GitHub
+                </a>
+                <a href="/CV-Cyriac-Dupouey.pdf" download="CV-Cyriac-Dupouey.pdf">
+                  Télécharger mon CV
+                </a>
+              </div>
+            </div>
           </Modal>
         )}
       </AnimatePresence>

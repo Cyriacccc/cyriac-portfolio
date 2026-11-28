@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { ArrowLeft, ArrowDown, ArrowUpRight, Play, X, Maximize2, ChevronRight, CheckCircle2 } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router-dom";
@@ -117,6 +117,12 @@ export default function ProjectPage() {
   const project = getProject(slug);
   const [activeDemo, setActiveDemo] = useState(null);
   usePageMeta(project?.pageTitle, project?.description);
+
+  // Une page projet s'ouvre toujours en haut (le défilement de la page
+  // précédente, par exemple le puits 3D, est conservé sinon).
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [slug]);
 
   if (!project) return <Navigate to="/" replace />;
 

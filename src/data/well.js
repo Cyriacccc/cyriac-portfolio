@@ -1,29 +1,33 @@
 /**
  * Contenu de l'accueil 3D (src/pages/Home3D.jsx) : les écrans du puits et les
- * chapitres qui apparaissent pendant la descente.
+ * chapitres qui apparaissent pendant la descente, dans l'ordre du défilement.
  *
- * target : ce qui se passe au clic sur un écran
- *   - { type: "route", to }   page du site
- *   - { type: "page", href }  page de la version classique (rechargement)
- *   - { type: "video", youtubeId, title }  lecture dans une fenêtre
+ * Chaque rubrique a son propre écran. Au clic, l'écran se projette vers la
+ * caméra (animation 3D) puis l'action se déclenche :
+ *   - { type: "external", href }  ouvre un nouvel onglet (GitHub, LinkedIn, CV)
+ *   - { type: "route", to }       page du site (projets)
+ *   - { type: "videos" }          choix des films
+ *   - { type: "contact" }         coordonnées
  */
 
 export const SCREENS = [
-  { key: "da", type: "video", src: "/well/da.webm", label: "Dispute Agent", color: "#ff7a45", target: { type: "route", to: "/projects/dispute-agent" } },
+  { key: "github", type: "video", src: "/well/github.webm", label: "GitHub", color: "#e6edf3", target: { type: "external", href: "https://github.com/Cyriacccc" } },
+  { key: "linkedin", type: "image", src: "/well/linkedin.jpg", label: "LinkedIn", color: "#3b8fe0", target: { type: "external", href: "https://www.linkedin.com/in/cyriac-dupouey-341751336/" } },
+  { key: "cv", type: "video", src: "/well/cv.webm", label: "Mon CV", color: "#f1ece4", target: { type: "external", href: "/CV-Cyriac-Dupouey.pdf" } },
   { key: "va", type: "video", src: "/well/va.webm", label: "Video Assistant", color: "#ffb36b", target: { type: "route", to: "/projects/video-assistant" } },
-  { key: "skills", type: "video", src: "/well/skills.webm", label: "Compétences", color: "#8fb3ff", target: { type: "page", href: "/classique#skills" } },
-  { key: "home", type: "video", src: "/well/home.webm", label: "Portfolio", color: "#f1ece4", target: { type: "page", href: "/classique" } },
-  { key: "davinci", type: "video", src: "/hero-background.webm", label: "Montage vidéo", color: "#9fe3c9", target: { type: "page", href: "/classique#creative" } },
-  { key: "cancun", type: "image", src: "/well/cancun.jpg", label: "Cancun", color: "#7fd6ff", target: { type: "video", youtubeId: "Wjgg3IM3MlQ", title: "Cancun — film de voyage" } },
-  { key: "newyork", type: "image", src: "/well/newyork.jpg", label: "New York", color: "#ffd27f", target: { type: "video", youtubeId: "so7wb61BT94", title: "New York — montage créatif" } },
-  { key: "va-tech", type: "image", src: "/well/va-tech.jpg", label: "Démo technique", color: "#ffb36b", target: { type: "video", youtubeId: "hjRIYyV7yec", title: "Video Assistant — démonstration technique" } },
-  { key: "va-app", type: "image", src: "/well/va-app.jpg", label: "Démo de l'application", color: "#ffb36b", target: { type: "video", youtubeId: "6OVDWAtihKY", title: "Video Assistant — démonstration de l'application" } },
-  { key: "og", type: "image", src: "/og-image.jpg", label: "Cyriac Dupouey", color: "#ff5c20", target: { type: "page", href: "/classique" } },
+  { key: "da", type: "video", src: "/well/da.webm", label: "Dispute Agent", color: "#ff7a45", target: { type: "route", to: "/projects/dispute-agent" } },
+  { key: "videos", type: "video", src: "/well/videos.webm", label: "Mes vidéos", color: "#7fd6ff", target: { type: "videos" } },
+  { key: "contact", type: "image", src: "/well/contact.jpg", label: "Me contacter", color: "#8fb3ff", target: { type: "contact" } },
+];
+
+export const FILMS = [
+  { youtubeId: "Wjgg3IM3MlQ", title: "Cancun", subtitle: "Film de voyage · pendant la coupe du monde" },
+  { youtubeId: "so7wb61BT94", title: "New York", subtitle: "Montage créatif · la vie rapide de New York" },
 ];
 
 /*
  * Chapitres : [début, fin] en progression de défilement (0 → 1).
- * feature : écran mis en avant devant la caméra pendant le chapitre.
+ * screen : rubrique dont l'écran est mis en avant pendant le chapitre.
  */
 export const CHAPTERS = [
   {
@@ -31,83 +35,82 @@ export const CHAPTERS = [
     range: [0, 0.1],
     kicker: "Portfolio · 2026",
     title: "Cyriac Dupouey",
-    name: true,
-    text: "Élève ingénieur IA à l'ENSC Bordeaux INP. Mes projets, en machine learning, LLM et vidéo, défilent sur les murs d'un puits.",
+    text: "Élève ingénieur IA à l'ENSC Bordeaux INP. Mon portfolio tourne sur les murs d'un puits : descendez pour le parcourir.",
     hint: "Défiler pour descendre",
   },
   {
-    id: "screens",
+    id: "doors",
     range: [0.12, 0.22],
-    kicker: "01",
-    title: "Chaque écran est un vrai projet.",
-    text: "Ils diffusent mes propres pages et mes films, enregistrés de haut en bas. Dix sources, qui tournent sans fin.",
+    kicker: "Mode d'emploi",
+    title: "Sept écrans, sept portes.",
+    text: "Chaque écran mène quelque part : mon GitHub, mon LinkedIn, mon CV, mes deux projets, mes films et un moyen de me joindre. Cliquez sur un écran pour y entrer.",
   },
   {
-    id: "speed",
-    range: [0.24, 0.33],
-    kicker: "02",
-    title: "Défilez, ils tournent avec vous.",
-    text: "Plongez plus vite et les images accélèrent. Remontez, et le tambour tourne dans l'autre sens. Cliquez sur un écran pour l'ouvrir.",
+    id: "github",
+    range: [0.27, 0.35],
+    screen: "github",
+    kicker: "01 — Code",
+    title: "GitHub",
+    text: "Mes dépôts et mon code : projets personnels et travaux d'école, en Python, C#, Java et JavaScript.",
+    action: "Ouvrir GitHub ↗",
   },
   {
-    id: "dispute-agent",
-    range: [0.36, 0.46],
-    feature: "da",
-    kicker: "Stage de recherche · Cyberjustice",
-    title: "Dispute Agent",
-    text: "Des agents LLM négocient un litige, avec ou sans médiateur IA, puis un jury de trois LLM évalue la médiation. Sur 90 négociations pilotes, la médiation améliore nettement la qualité des accords.",
-    quote: "« La médiation fait la différence. »",
-    link: { label: "Découvrir le projet", to: "/projects/dispute-agent" },
+    id: "linkedin",
+    range: [0.365, 0.445],
+    screen: "linkedin",
+    kicker: "02 — Réseau",
+    title: "LinkedIn",
+    text: "Mon parcours professionnel et mes expériences, du Laboratoire de Cyberjustice de Montréal à DB Alternative.",
+    action: "Voir le profil ↗",
   },
   {
-    id: "video-assistant",
-    range: [0.48, 0.58],
-    feature: "va",
-    kicker: "Projet personnel · Vision par ordinateur",
+    id: "cv",
+    range: [0.46, 0.54],
+    screen: "cv",
+    kicker: "03 — Parcours",
+    title: "Mon CV",
+    text: "Élève ingénieur IA en dernière année à l'ENSC (Bordeaux INP), stage de recherche au Laboratoire de Cyberjustice. Tout mon parcours sur une page.",
+    action: "Ouvrir le CV ↗",
+    download: true,
+  },
+  {
+    id: "va",
+    range: [0.555, 0.635],
+    screen: "va",
+    kicker: "04 — Projet personnel",
     title: "Video Assistant",
-    text: "Un outil Python qui analyse une vidéo image par image, repère les moments forts grâce à un score de mouvement et génère automatiquement un best-of.",
     quote: "« Moins de rushes, plus de moments. »",
-    link: { label: "Découvrir le projet", to: "/projects/video-assistant" },
-    extra: { label: "Tester l'application ↗", href: "https://video-assistant-qtsm.onrender.com" },
+    text: "Un outil Python de vision par ordinateur qui repère les moments forts d'une vidéo grâce à un score de mouvement et génère automatiquement un best-of.",
+    action: "Découvrir le projet →",
   },
   {
-    id: "skills",
-    range: [0.6, 0.68],
-    feature: "skills",
-    kicker: "Compétences",
-    title: "LLM, agents & machine learning",
-    text: "LLM, agents IA et systèmes multi-agents, LangChain, LlamaIndex · PyTorch, scikit-learn, NumPy, Pandas, OpenCV · Python, SQL, C#, Java, JavaScript.",
-    link: { label: "Toutes les compétences", href: "/classique#skills" },
+    id: "da",
+    range: [0.65, 0.73],
+    screen: "da",
+    kicker: "05 — Stage de recherche",
+    title: "Dispute Agent",
+    quote: "« La médiation fait la différence. »",
+    text: "Des agents LLM négocient un litige, avec ou sans médiateur IA, puis un jury de trois LLM évalue la médiation. Développé au Laboratoire de Cyberjustice de Montréal.",
+    action: "Découvrir le projet →",
   },
   {
-    id: "films",
-    range: [0.7, 0.78],
-    feature: "cancun",
-    kicker: "Créatif · Montage vidéo",
-    title: "Au-delà du code",
+    id: "videos",
+    range: [0.745, 0.825],
+    screen: "videos",
+    kicker: "06 — Créatif",
+    title: "Mes vidéos",
     text: "Films de voyage montés et étalonnés sous DaVinci Resolve : Cancun pendant la coupe du monde, et la vie rapide de New York.",
-    videos: [
-      { label: "Voir Cancun", youtubeId: "Wjgg3IM3MlQ", title: "Cancun — film de voyage" },
-      { label: "Voir New York", youtubeId: "so7wb61BT94", title: "New York — montage créatif" },
-    ],
+    action: "Voir mes vidéos ▶",
   },
   {
-    id: "about",
-    range: [0.8, 0.87],
-    feature: "home",
-    kicker: "Parcours",
-    title: "Laboratoire de Cyberjustice, Montréal",
-    text: "Stage de recherche en 2026 : agent IA de prise de décision et dynamiques des systèmes multi-agents. Avant cela, DB Alternative (données aéronautiques géoréférencées) et des cours particuliers du collège à la prépa.",
-    link: { label: "Télécharger mon CV", href: "/CV-Cyriac-Dupouey.pdf", download: true },
-  },
-  {
-    id: "outro",
-    range: [0.9, 1.01],
-    kicker: "Contact",
-    title: "Votre projet, prochain sur le mur.",
+    id: "contact",
+    range: [0.84, 1.01],
+    screen: "contact",
+    kicker: "07 — Contact",
+    title: "Me contacter",
     text: "Je recherche un stage de fin d'études de 6 mois en IA / machine learning à partir de février 2027.",
-    contact: true,
+    action: "Me contacter →",
   },
 ];
 
-export const FEATURE_IDS = CHAPTERS.filter((c) => c.feature).map((c) => c.id);
+export const SCREEN_CHAPTERS = CHAPTERS.filter((c) => c.screen);

@@ -164,14 +164,16 @@ export class WellScene {
    * @param {object} options
    * @param {Array} options.sources  écrans : { key, type: "video"|"image", src, label, target }
    * @param {Function} options.onHover  (source | null) => void
-   * @param {Function} options.onSelect (source) => void
+   * @param {Function} options.onLaunched (source) => void, après l'animation de clic
    * @param {boolean} options.mobile
    */
-  constructor(canvas, { sources, onHover, onSelect, onFailure, mobile = false }) {
+  constructor(canvas, { sources, onHover, onLaunched, onFailure, mobile = false }) {
     this.canvas = canvas;
     this.sources = sources;
     this.onHover = onHover;
-    this.onSelect = onSelect;
+    this.onLaunched = onLaunched; // (source) => void : l'écran a fini de se projeter
+    this.launch = null; // animation de projection en cours
+    this.hoveredMesh = null;
     this.onFailure = onFailure; // (raison) => void : rendu 3D interrompu
     this.stats = { fps: 0, frames: 0, lost: 0, error: "", gpu: "" };
     this.mobile = mobile;
@@ -295,6 +297,7 @@ export class WellScene {
   initWell() {
     const width = ((Math.PI * 2 * this.radius) / this.perRing) * 0.86;
     const height = width / PANEL_ASPECT;
+    this.panelHeight = height;
     const geometry = curvedPanel(this.radius, width, height);
     this.panelGeometry = geometry;
 
@@ -421,7 +424,7 @@ export class WellScene {
     };
     this.handleLeave = () => this.pointer.set(9, 9);
     this.handleClick = () => {
-      if (this.hovered) this.onSelect?.(this.hovered);
+      if (this.hovered && !this.launch) this.startLaunch(this.hovered, this.hoveredMesh);
     };
     window.addEventListener("resize", this.handleResize);
     this.canvas.addEventListener("pointermove", this.handleMove);
@@ -440,6 +443,7 @@ export class WellScene {
 
   // key = écran à mettre en avant (ou null), mix = 0 → 1 (apparition)
   setFeature(key, mix) {
+    if (this.launch) return;
     if (key && key !== this.feature) {
       const entry = this.textures.get(key);
       const u = this.showcase.material.uniforms;
@@ -452,6 +456,89 @@ export class WellScene {
     this.featureMix = key ? mix : 0;
   }
 
+  // Projection déclenchée depuis le texte (bouton d'un chapitre)
+  launchKey(key) {
+    const source = this.sources.find((s) => s.key === key);
+    if (source && !this.launch) this.startLaunch(source, null);
+  }
+
+  // L'écran sélectionné vole vers la caméra jusqu'à remplir la vue
+  startLaunch(source, mesh) {
+    const sc = this.showcase;
+    const entry = this.textures.get(source.key);
+    const u = sc.material.uniforms;
+    u.map.value = entry.texture;
+    u.uUvScale.value = entry.scale;
+    u.uUvOffset.value = entry.offset;
+    u.uBorder.value.set(source.color ?? "#ffffff");
+
+    let position;
+    let quaternion;
+    let scale;
+    let opacity = 1;
+    if (mesh && mesh !== sc) {
+      // Depuis un écran du mur : on part de sa position exacte, vue de la caméra
+      position = mesh.localToWorld(new THREE.Vector3(0, 0, -this.radius));
+      this.camera.worldToLocal(position);
+      const panelQ = mesh.getWorldQuaternion(new THREE.Quaternion());
+      quaternion = this.camera.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(panelQ);
+      scale = this.panelHeight;
+    } else if (sc.visible && this.featureMix > 0.3 && this.feature === source.key) {
+      // Depuis l'écran déjà mis en avant
+      position = sc.position.clone();
+      quaternion = sc.quaternion.clone();
+      scale = sc.scale.x;
+    } else {
+      // Depuis le fond du puits
+      position = new THREE.Vector3(0, 0, -14);
+      quaternion = new THREE.Quaternion();
+      scale = 1.2;
+      opacity = 0;
+    }
+    this.feature = source.key;
+    this.launch = { source, t: 0, phase: "in", fired: false, position, quaternion, scale, opacity };
+    this.canvas.style.cursor = "";
+    this.onHover?.(null);
+  }
+
+  // Après l'action (onglet ouvert, fenêtre fermée…) : l'écran retourne au mur
+  release() {
+    if (this.launch) this.launch.phase = "out";
+  }
+
+  updateLaunch(dt) {
+    const L = this.launch;
+    const sc = this.showcase;
+    const u = sc.material.uniforms;
+    if (L.phase === "in") {
+      L.t = Math.min(1, L.t + dt / 0.95);
+      const e = ease(L.t);
+      // Taille qui recouvre tout l'écran à 1,6 unité de la caméra
+      const distance = 1.6;
+      const fill = 2 * distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+      const cover = Math.max(fill, (fill * this.camera.aspect) / PANEL_ASPECT) * 1.05;
+      sc.position.lerpVectors(L.position, new THREE.Vector3(0, 0, -distance), e);
+      sc.quaternion.slerpQuaternions(L.quaternion, new THREE.Quaternion(), e);
+      sc.scale.setScalar(lerp(L.scale, cover, e));
+      u.uOpacity.value = Math.min(1, L.opacity + L.t * 3);
+      u.uHover.value = 1;
+      u.uBorderMix.value = 1 - e * 0.85;
+      sc.visible = true;
+      this.spin += e * 2.2 * dt; // le tambour s'emballe pendant la projection
+      if (L.t >= 1 && !L.fired) {
+        L.fired = true;
+        this.onLaunched?.(L.source);
+      }
+    } else {
+      u.uOpacity.value = Math.max(0, u.uOpacity.value - dt / 0.45);
+      if (u.uOpacity.value <= 0) {
+        u.uBorderMix.value = 1;
+        this.launch = null;
+        this.featureMix = 0;
+      }
+    }
+  }
+
   /* ---------------------------------------------------------------- */
   /* Animation                                                          */
   /* ---------------------------------------------------------------- */
@@ -462,12 +549,12 @@ export class WellScene {
     const down = -Math.PI / 2 + 0.0001;
     const level = -0.06;
     if (p < 0.08) return { y: top, pitch: down };
-    if (p < 0.34) {
-      const t = ease(segment(p, 0.08, 0.34));
+    if (p < 0.25) {
+      const t = ease(segment(p, 0.08, 0.25));
       return { y: lerp(top, this.topY - 7, t), pitch: lerp(down, level, t) };
     }
-    if (p < 0.88) return { y: lerp(this.topY - 7, low, segment(p, 0.34, 0.88)), pitch: level };
-    const t = ease(segment(p, 0.88, 1));
+    if (p < 0.9) return { y: lerp(this.topY - 7, low, segment(p, 0.25, 0.9)), pitch: level };
+    const t = ease(segment(p, 0.9, 1));
     return { y: low - t * 1.2, pitch: lerp(level, 1.15, t) };
   }
 
@@ -514,6 +601,9 @@ export class WellScene {
     const rate = clamp(1 + Math.abs(this.velocity) * 9, 1, 4);
     for (const video of this.videos) if (Math.abs(video.playbackRate - rate) > 0.05) video.playbackRate = rate;
 
+    if (this.launch) {
+      this.updateLaunch(dt);
+    } else {
     // Écran mis en avant
     const mix = ease(this.featureMix);
     const sc = this.showcase;
@@ -524,6 +614,7 @@ export class WellScene {
     sc.scale.setScalar(size * (0.86 + 0.14 * mix));
     sc.position.set(this.mobile ? 0 : 1.15, this.mobile ? 0.55 : 0.32, lerp(-7.5, -4.6, mix));
     sc.rotation.set(0, (1 - mix) * -0.35 + this.mouse.x * 0.05, 0);
+    }
 
     this.updateHover(dt);
 
@@ -538,13 +629,14 @@ export class WellScene {
 
   updateHover(dt) {
     let hit = null;
-    if (Math.abs(this.pointer.x) <= 1) {
+    if (Math.abs(this.pointer.x) <= 1 && !this.launch) {
       this.raycaster.setFromCamera(this.pointer, this.camera);
       const candidates = this.showcase.visible && this.featureMix > 0.6 ? [this.showcase, ...this.panels] : this.panels;
       const hits = this.raycaster.intersectObjects(candidates, false);
       hit = hits.find((h) => h.object === this.showcase || h.distance < 26)?.object ?? null;
     }
     const source = hit === this.showcase ? this.sources.find((s) => s.key === this.feature) : hit?.userData.source ?? null;
+    this.hoveredMesh = hit;
     if (source !== this.hovered) {
       this.hovered = source;
       this.canvas.style.cursor = source ? "pointer" : "";
