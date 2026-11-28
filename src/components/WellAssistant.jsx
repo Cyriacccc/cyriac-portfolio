@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
-import { RotateCcw, Send, Volume2, VolumeX, X } from "lucide-react";
+import { RotateCcw, Send, X } from "lucide-react";
 import { ACCUEIL, MENTION, SUGGESTIONS, TexteRiche, restantsTexte, useAssistant } from "./assistantCore";
 import "../styles/wellAssistant.css";
 
@@ -16,38 +16,20 @@ import "../styles/wellAssistant.css";
  * emblème reprend le casque de l'astronaute, il affiche en direct votre
  * position dans le puits et propose une question liée à l'écran du moment.
  * getContext() → { level, title, depth, ask }
- * onSpeak / onStopSpeaking : voix de CYR-1 (lecture des réponses) ;
  * onThinking : réponse en préparation (le robot réfléchit).
  */
-export default function WellAssistant({ open, onClose, getContext, soundOn = false, onSpeak, onStopSpeaking, onThinking }) {
+export default function WellAssistant({ open, onClose, getContext, onThinking }) {
   const { messages, saisie, setSaisie, enCours, erreur, restants, envoyer, reinitialiser } = useAssistant();
   const cardRef = useRef(null);
   const finRef = useRef(null);
   const champRef = useRef(null);
   const [where, setWhere] = useState(null);
-  const [voiceOn, setVoiceOn] = useState(true);
-  const spokenRef = useRef(0); // nombre de messages déjà traités pour la voix
 
   // Le robot réfléchit pendant qu'une réponse se prépare
   useEffect(() => {
     onThinking?.(enCours);
   }, [enCours, onThinking]);
 
-  // CYR-1 lit chaque nouvelle réponse (si le son et sa voix sont activés)
-  useEffect(() => {
-    if (messages.length <= spokenRef.current) {
-      spokenRef.current = messages.length;
-      return;
-    }
-    spokenRef.current = messages.length;
-    const last = messages[messages.length - 1];
-    if (open && last?.role === "assistant" && soundOn && voiceOn) onSpeak?.(last.content);
-  }, [messages, open, soundOn, voiceOn, onSpeak]);
-
-  // Fenêtre fermée : il se tait
-  useEffect(() => {
-    if (!open) onStopSpeaking?.();
-  }, [open, onStopSpeaking]);
 
   // Position dans le puits, mise à jour tant que la fenêtre est ouverte
   useEffect(() => {
@@ -137,20 +119,6 @@ export default function WellAssistant({ open, onClose, getContext, soundOn = fal
                 <i /> <i /> <i /> <i /> <i />
               </span>
               <div className="wa-head-actions">
-                {soundOn && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (voiceOn) onStopSpeaking?.();
-                      setVoiceOn(!voiceOn);
-                    }}
-                    aria-label={voiceOn ? "Couper la voix de CYR-1" : "Activer la voix de CYR-1"}
-                    title={voiceOn ? "Couper la voix de CYR-1" : "Activer la voix de CYR-1"}
-                    aria-pressed={voiceOn}
-                  >
-                    {voiceOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
-                  </button>
-                )}
                 {messages.length > 0 && (
                   <button type="button" onClick={reinitialiser} aria-label="Nouvelle conversation" title="Nouvelle conversation">
                     <RotateCcw size={15} />

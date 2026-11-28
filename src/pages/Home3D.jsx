@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import Modal from "../components/Modal";
 import WellAssistant from "../components/WellAssistant";
 import { wellAudio } from "../three/WellAudio";
-import { robotVoice, wellVoice } from "../three/WellVoice";
+import { wellVoice } from "../three/WellVoice";
 import { GithubIcon, LinkedinIcon } from "../components/BrandIcons";
 import { CHAPTERS, FILMS, SCREEN_CHAPTERS, SCREENS } from "../data/well";
 import "../styles/home3d.css";
@@ -101,10 +101,7 @@ export default function Home3D({ fallback }) {
     wellAudio.preferred = next;
     wellAudio.setEnabled(next);
     setSoundOn(next);
-    if (!next) {
-      wellVoice.stop();
-      robotVoice.stop();
-    }
+    if (!next) wellVoice.stop();
     sceneRef.current?.setFilmAudio(next, FILM_VOLUME);
   };
 
@@ -142,8 +139,6 @@ export default function Home3D({ fallback }) {
     sceneRef.current?.release();
   };
   const closeChat = useCallback(() => setChatOpen(false), []);
-  const speakCyr = useCallback((text) => robotVoice.sayAfter(text, 150, { interrupt: true }), []);
-  const stopCyr = useCallback(() => robotVoice.stop(), []);
   const cyrThinking = useCallback((thinking) => sceneRef.current?.setRobotThinking(thinking), []);
 
   // Où en est le visiteur dans le puits (affiché par CYR-1, le chatbot)
@@ -180,7 +175,7 @@ export default function Home3D({ fallback }) {
     sceneRef.current?.setRobotActive(chatOpen);
   }, [chatOpen]);
 
-  // Bulle de CYR-1 : rappelle sa présence (et la lit si le son est activé)
+  // Bulle de CYR-1 : rappelle sa présence
   useEffect(() => {
     if (!entered || chatOpen) {
       setBubble("");
@@ -192,7 +187,6 @@ export default function Home3D({ fallback }) {
       const text = CYR_LINES[line % CYR_LINES.length];
       line += 1;
       setBubble(text);
-      if (wellAudio.enabled) robotVoice.sayAfter(text, 250, { interrupt: false });
       clearTimeout(hideTimer);
       hideTimer = setTimeout(() => setBubble(""), 7500);
     };
@@ -243,8 +237,6 @@ export default function Home3D({ fallback }) {
     }
 
     wellVoice.init();
-    robotVoice.init();
-    robotVoice.onTalk = (talking) => sceneRef.current?.setRobotTalking(talking);
     wellVoice.onTalk = (talking) => {
       sceneRef.current?.setTalking(talking);
       sceneRef.current?.setFilmAudio(wellAudio.enabled, talking ? FILM_VOLUME_UNDER_VOICE : FILM_VOLUME);
@@ -273,7 +265,6 @@ export default function Home3D({ fallback }) {
           films: FILMS,
           onRobot: () => {
             setBubble("");
-            robotVoice.stop();
             setChatOpen((open) => !open);
           },
           onFilmPick: (index) => changeFilm(index),
@@ -391,8 +382,6 @@ export default function Home3D({ fallback }) {
       wellAudio.setEnabled(false);
       wellVoice.stop();
       wellVoice.onTalk = null;
-      robotVoice.stop();
-      robotVoice.onTalk = null;
     };
   }, [runTarget, changeFilm]);
 
@@ -688,9 +677,6 @@ export default function Home3D({ fallback }) {
         open={chatOpen}
         onClose={closeChat}
         getContext={chatContext}
-        soundOn={soundOn}
-        onSpeak={speakCyr}
-        onStopSpeaking={stopCyr}
         onThinking={cyrThinking}
       />
 

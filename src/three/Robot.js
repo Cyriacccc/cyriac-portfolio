@@ -1,16 +1,12 @@
 /**
- * CYR-1, l'assistant IA de la version 3D (en bas à droite) : mi-humain,
- * mi-robot, mi-astronaute.
- *   - humain : visage, cheveux bruns, œil, sourcil, bouche qui parle ;
- *   - robot : demi-visage en plaque métallique avec un œil cyan, micro-casque
- *     d'assistant ;
- *   - astronaute : casque de verre, pare-soleil doré relevé, combinaison
- *     rembourrée, sac de survie à réacteurs, satellite en orbite.
+ * CYR-1, l'assistant IA de la version 3D (en bas à droite) : un robot, avec
+ * quelques touches d'astronaute (reflet doré au bas de la visière, anneau de
+ * col, petit sac à réacteurs, écusson de mission, satellite en orbite).
  *
  * Gestes d'assistant IA, enchaînés de lui-même : tablette holographique,
  * balayage de l'œil, réflexion (anneau de données), coucou, hochement.
- * Il écoute quand la discussion est ouverte, réfléchit pendant qu'une
- * réponse se prépare et anime sa bouche quand il parle.
+ * Il écoute quand la discussion est ouverte et réfléchit pendant qu'une
+ * réponse se prépare.
  *
  * Construit uniquement avec des formes three.js (aucun modèle externe).
  */
@@ -35,21 +31,24 @@ function mesh(geometry, mat, x = 0, y = 0, z = 0) {
   return m;
 }
 
-// Pare-soleil doré (relevé sur le haut du casque)
-function sunVisorTexture() {
+// Visière-écran : verre sombre, reflet bleu et liseré doré en bas (clin d'œil
+// aux visières d'astronautes)
+function visorTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
-  canvas.height = 64;
+  canvas.height = 128;
   const g = canvas.getContext("2d");
-  const grad = g.createLinearGradient(0, 0, 0, 64);
-  grad.addColorStop(0, "#f6d38a");
-  grad.addColorStop(0.5, "#c8892f");
+  const grad = g.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, "#05070d");
+  grad.addColorStop(0.62, "#0b1630");
+  grad.addColorStop(0.82, "#1d3f7a");
+  grad.addColorStop(0.92, "#d8a54f");
   grad.addColorStop(1, "#6b4413");
   g.fillStyle = grad;
-  g.fillRect(0, 0, 256, 64);
-  g.fillStyle = "rgba(255,255,255,0.55)";
+  g.fillRect(0, 0, 256, 128);
+  g.fillStyle = "rgba(255,255,255,0.22)";
   g.beginPath();
-  g.ellipse(70, 18, 40, 8, -0.15, 0, Math.PI * 2);
+  g.ellipse(70, 26, 44, 10, -0.2, 0, Math.PI * 2);
   g.fill();
   const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -85,9 +84,7 @@ export class Robot {
     this.time = 0;
     this.hover = 0;
     this.active = 0;
-    this.talking = false;
     this.thinking = false;
-    this.talk = 0;
     this.action = null; // { name, t }
     this.nextAction = 4;
     this.actionIndex = 0;
@@ -100,14 +97,11 @@ export class Robot {
     const suitShade = standard("#c9cfd9", 0.6, 0.05);
     const metal = standard("#9aa3b2", 0.28, 0.8);
     const dark = standard("#1b2030", 0.4, 0.4);
-    const skin = standard("#e6b08c", 0.6, 0.02);
-    const hair = standard("#3a2416", 0.8, 0);
-    this.sunTex = sunVisorTexture();
+    this.visorTex = visorTexture();
     this.holoTex = hologramTexture();
-    const sunMat = new THREE.MeshStandardMaterial({ map: this.sunTex, emissive: "#ffffff", emissiveMap: this.sunTex, emissiveIntensity: 0.35, roughness: 0.15, metalness: 0.7 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: "#cfefff", transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.3, depthWrite: false });
-    this.cyberEyeMat = glow(CYAN, 2.6);
-    this.micMat = glow(CYAN, 1.6);
+    const visorMat = new THREE.MeshStandardMaterial({ map: this.visorTex, emissive: "#ffffff", emissiveMap: this.visorTex, emissiveIntensity: 0.4, roughness: 0.08, metalness: 0.6 });
+    this.eyeMat = glow(CYAN, 2.6);
+    this.mouthMat = glow(CYAN, 1.4);
     this.tipMat = glow("#ff5c5c", 2.5);
     this.flameMat = new THREE.MeshBasicMaterial({ color: "#5fb8ff", transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending });
     this.satMat = glow("#ffd27f", 2.2);
@@ -129,7 +123,7 @@ export class Robot {
     this.haloMat = new THREE.MeshBasicMaterial({ map: this.haloTex, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending });
     const leds = [glow("#ff5c5c", 2), glow("#ffd24d", 2), glow(CYAN, 2)];
     this.leds = leds;
-    this.materials = [suit, suitShade, metal, dark, skin, hair, sunMat, glassMat, this.cyberEyeMat, this.micMat, this.tipMat, this.flameMat, this.satMat, this.holoMat, this.beamMat, this.dataMat, this.haloMat, ...leds];
+    this.materials = [suit, suitShade, metal, dark, visorMat, this.eyeMat, this.mouthMat, this.tipMat, this.flameMat, this.satMat, this.holoMat, this.beamMat, this.dataMat, this.haloMat, ...leds];
     const r = this.root;
 
     // Halo lumineux derrière lui (le rend plus visible sur le fond sombre)
@@ -164,75 +158,45 @@ export class Robot {
       r.add(flame);
     }
 
-    // --- Tête : visage humain + demi-visage robotique, dans un casque de verre
+    // --- Tête : coque blanche, visière-écran sombre, yeux et « bouche » LED
     const head = new THREE.Group();
-    head.position.set(0, 0.53, 0);
+    head.position.set(0, 0.52, 0);
     this.head = head;
     r.add(head);
-
-    const face = mesh(new THREE.SphereGeometry(0.105, 32, 24), skin);
-    face.scale.set(0.95, 1.06, 0.95);
-    head.add(face);
-    const hairCap = mesh(new THREE.SphereGeometry(0.109, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.42), hair, 0, 0.012, -0.008);
-    hairCap.rotation.x = -0.3;
-    head.add(hairCap);
-    const quiff = mesh(new THREE.SphereGeometry(0.06, 16, 12), hair, -0.02, 0.085, 0.04);
-    quiff.scale.set(1.2, 0.5, 0.9);
-    head.add(quiff);
-
-    // Moitié robotique (à droite de l'image) : plaque métallique + œil cyan
-    // (dans SphereGeometry, phi = π/2 est l'avant et phi = π le côté droit)
-    const plate = mesh(new THREE.SphereGeometry(0.108, 28, 20, Math.PI / 2 + 0.1, 1.45, 0.22 * Math.PI, 0.58 * Math.PI), metal);
-    plate.scale.set(0.95, 1.06, 0.95);
-    head.add(plate);
-    // liseré lumineux le long de la plaque
-    const seam = mesh(new THREE.BoxGeometry(0.003, 0.11, 0.003), this.cyberEyeMat, 0.012, 0.0, 0.1);
-    head.add(seam);
-    this.cyberEye = mesh(new THREE.SphereGeometry(0.016, 14, 12), this.cyberEyeMat, 0.04, 0.02, 0.092);
-    head.add(this.cyberEye);
-    const eyeRing = mesh(new THREE.TorusGeometry(0.02, 0.004, 8, 20), metal, 0.04, 0.02, 0.09);
-    head.add(eyeRing);
-
-    // Moitié humaine (à gauche de l'image) : œil, sourcil
-    const sclera = mesh(new THREE.SphereGeometry(0.016, 14, 12), standard("#f6f3ee", 0.4), -0.038, 0.02, 0.09);
-    head.add(sclera);
-    this.iris = mesh(new THREE.SphereGeometry(0.009, 12, 10), standard("#4a2e1c", 0.3), -0.038, 0.02, 0.104);
-    head.add(this.iris);
-    const brow = mesh(new THREE.BoxGeometry(0.03, 0.006, 0.006), hair, -0.038, 0.047, 0.096);
-    brow.rotation.z = 0.12;
-    this.brow = brow;
-    head.add(brow);
-    head.add(mesh(new THREE.SphereGeometry(0.012, 10, 8), standard("#d89a76", 0.6), -0.005, -0.008, 0.103));
-    // Bouche (s'ouvre quand il parle)
-    this.mouth = mesh(new THREE.SphereGeometry(0.016, 14, 10), standard("#8f4a3c", 0.5), -0.008, -0.045, 0.094);
-    this.mouth.scale.set(1.4, 0.3, 0.5);
+    const shell = mesh(new THREE.SphereGeometry(0.14, 36, 28), suit);
+    shell.scale.set(1.18, 0.95, 1);
+    head.add(shell);
+    // (SphereGeometry : phi = π/2 correspond à l'avant)
+    const visor = mesh(new THREE.SphereGeometry(0.1425, 40, 18, Math.PI / 2 - 1.05, 2.1, Math.PI * 0.3, Math.PI * 0.4), visorMat);
+    visor.scale.set(1.18, 0.95, 1);
+    head.add(visor);
+    this.eyes = [];
+    for (const x of [-0.05, 0.05]) {
+      const eye = mesh(new THREE.CapsuleGeometry(0.015, 0.02, 6, 12), this.eyeMat, x, 0.012, 0.135);
+      this.eyes.push(eye);
+      head.add(eye);
+    }
+    this.mouth = mesh(new THREE.BoxGeometry(0.05, 0.007, 0.004), this.mouthMat, 0, -0.035, 0.133);
     head.add(this.mouth);
-
-    // Micro-casque d'assistant (côté humain)
-    const cup = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.022, 20), dark, -0.105, 0, 0);
-    cup.rotation.z = Math.PI / 2;
-    head.add(cup);
-    const boom = mesh(new THREE.TorusGeometry(0.075, 0.004, 6, 24, 1.3), dark, -0.04, -0.015, 0.02);
-    boom.rotation.set(0, -0.4, Math.PI * 0.95);
-    head.add(boom);
-    this.mic = mesh(new THREE.SphereGeometry(0.01, 10, 8), this.micMat, -0.025, -0.05, 0.085);
-    head.add(this.mic);
-
-    // Casque de verre, col, pare-soleil doré relevé, antenne
-    head.add(mesh(new THREE.SphereGeometry(0.165, 36, 28), glassMat));
-    head.add(mesh(new THREE.SphereGeometry(0.168, 36, 12, Math.PI / 2 - 1.05, 2.1, 0.06 * Math.PI, 0.17 * Math.PI), sunMat));
-    const collar = mesh(new THREE.TorusGeometry(0.12, 0.028, 12, 36), metal, 0, -0.14, 0);
+    for (const x of [-0.168, 0.168]) {
+      const ear = mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.028, 20), metal, x, 0, 0);
+      ear.rotation.z = Math.PI / 2;
+      head.add(ear);
+      head.add(mesh(new THREE.SphereGeometry(0.012, 10, 8), glow(CYAN, 1.8), x * 1.1, 0, 0));
+    }
+    // anneau de col (touche astronaute)
+    const collar = mesh(new THREE.TorusGeometry(0.1, 0.022, 12, 36), metal, 0, -0.125, 0);
     collar.rotation.x = Math.PI / 2;
     head.add(collar);
-    head.add(mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.1, 8), metal, 0.08, 0.18, -0.03));
-    this.tip = mesh(new THREE.SphereGeometry(0.016, 12, 10), this.tipMat, 0.08, 0.235, -0.03);
+    head.add(mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.09, 8), metal, 0.06, 0.16, -0.02));
+    this.tip = mesh(new THREE.SphereGeometry(0.015, 12, 10), this.tipMat, 0.06, 0.21, -0.02);
     head.add(this.tip);
 
     // Rayon de balayage depuis l'œil cyan
     const beam = mesh(new THREE.ConeGeometry(0.14, 0.9, 24, 1, true), this.beamMat, 0, 0, 0.45);
     beam.rotation.x = -Math.PI / 2;
     this.beam = new THREE.Group();
-    this.beam.position.set(0.04, 0.02, 0.1);
+    this.beam.position.set(0.05, 0.012, 0.13);
     this.beam.add(beam);
     head.add(this.beam);
 
@@ -310,10 +274,6 @@ export class Robot {
     r.add(this.hitbox);
   }
 
-  setTalking(on) {
-    this.talking = on;
-  }
-
   setThinking(on) {
     this.thinking = on;
   }
@@ -325,7 +285,6 @@ export class Robot {
     const k = 1 - Math.pow(0.003, dt);
     this.hover = lerp(this.hover, hover ? 1 : 0, k);
     this.active = lerp(this.active, active ? 1 : 0, k);
-    this.talk = lerp(this.talk, this.talking ? 1 : 0, 1 - Math.pow(0.01, dt));
 
     // Gestes enchaînés (pas pendant la discussion ni la réflexion)
     if (!this.action && !active && !this.thinking) {
@@ -369,15 +328,14 @@ export class Robot {
     this.nextBlink -= dt;
     const blink = this.nextBlink < 0.1 ? 0.15 : 1;
     if (this.nextBlink < 0) this.nextBlink = 2.5 + ((t * 5.1) % 2.5);
-    this.iris.scale.y = blink;
-    const speech = this.talk * (0.5 + 0.5 * Math.abs(Math.sin(t * 12) * Math.sin(t * 4.7 + 1)));
-    this.mouth.scale.y = 0.3 + speech * 1.1 + (this.hover > 0.5 ? 0.15 : 0);
-    this.brow.position.y = 0.047 + (this.thinking || name === "think" ? 0.006 : 0) + this.hover * 0.004;
+    for (const eye of this.eyes) eye.scale.y = blink * (1 + this.hover * 0.25);
+    // « bouche » LED : sourit au survol, clignote pendant la réflexion
+    this.mouth.scale.x = 1 + this.hover * 0.4;
 
-    // Lumières : œil cyan, micro (allumé quand il parle ou écoute), antenne
+    // Lumières : yeux, bouche LED, antenne
     const pulse = 0.5 + 0.5 * Math.sin(t * 4);
-    this.cyberEyeMat.emissiveIntensity = 2.4 + this.hover * 1.4 + (name === "scan" ? 2 * w : 0) + this.active * pulse;
-    this.micMat.emissiveIntensity = 0.8 + this.talk * 3 * pulse + this.active * 1.2;
+    this.eyeMat.emissiveIntensity = 2.4 + this.hover * 1.4 + (name === "scan" ? 2 * w : 0) + this.active * pulse;
+    this.mouthMat.emissiveIntensity = 1.2 + this.active * pulse * 1.5 + (this.thinking && Math.sin(t * 14) > 0 ? 1.5 : 0);
     this.tipMat.emissiveIntensity = 0.6 + (Math.sin(t * 6) > 0.6 ? 3 : 0);
     this.leds.forEach((mat, i) => (mat.emissiveIntensity = 1 + (Math.sin(t * (this.thinking ? 9 : 3) + i * 2) > 0 ? 1.8 : 0)));
     this.haloMat.opacity = 0.38 + this.hover * 0.2 + this.active * 0.15 + Math.sin(t * 2) * 0.05;
@@ -417,7 +375,7 @@ export class Robot {
     R.shoulder.rotation.x = lerp(R.shoulder.rotation.x, rx, k);
     R.elbow.rotation.x = lerp(R.elbow.rotation.x, re, k);
 
-    // Bras gauche : main au micro-casque (écoute), au menton (réflexion), repos
+    // Bras gauche : main près de la tête (écoute), au menton (réflexion), repos
     const L = this.leftArm;
     let lz = -0.3 + Math.sin(t * 1.4) * 0.05;
     let lx = 0;
@@ -447,7 +405,7 @@ export class Robot {
   dispose() {
     this.group.traverse((o) => o.geometry?.dispose());
     for (const mat of this.materials) mat.dispose();
-    this.sunTex.dispose();
+    this.visorTex.dispose();
     this.holoTex.dispose();
     this.haloTex.dispose();
   }

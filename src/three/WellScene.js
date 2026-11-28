@@ -481,7 +481,7 @@ export class WellScene {
   // Robot assistant (chatbot) dans le coin bas droit
   initRobot() {
     this.robot = new Robot();
-    this.robot.group.scale.setScalar(this.mobile ? 0.95 : 1.2); // un peu plus grand : plus visible
+    this.robot.group.scale.setScalar(this.mobile ? 0.88 : 1.05);
     this.camera.add(this.robot.group);
     this.robotSource = { key: "robot", label: "Assistant IA" };
   }
@@ -634,11 +634,7 @@ export class WellScene {
     this.robotActive = on;
   }
 
-  // CYR-1 parle (bouche, micro) / prépare une réponse (anneau de données)
-  setRobotTalking(on) {
-    this.robot?.setTalking(on);
-  }
-
+  // CYR-1 prépare une réponse (anneau de données)
   setRobotThinking(on) {
     this.robot?.setThinking(on);
   }
@@ -863,7 +859,7 @@ export class WellScene {
       const depth = 4.2;
       const halfH = depth * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
       const halfW = halfH * this.camera.aspect;
-      this.robot.group.position.set(halfW - (this.mobile ? 0.45 : 0.7), -halfH + (this.mobile ? 0.28 : 0.38), -depth);
+      this.robot.group.position.set(halfW - (this.mobile ? 0.42 : 0.62), -halfH + (this.mobile ? 0.27 : 0.35), -depth);
       this.robot.update(dt, { hover: this.hoveredMesh === this.robot.hitbox, active: this.robotActive, look: this.pointer.x <= 1 ? this.pointer : { x: 0, y: 0 } });
     }
 

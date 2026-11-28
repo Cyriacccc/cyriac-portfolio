@@ -1,10 +1,9 @@
 /**
  * Voix de la version 3D (synthèse vocale du navigateur, Web Speech API).
  *
- *   - wellVoice  : le présentateur en costume, voix d'homme française
- *                  (voix « Natural » d'Edge, sinon « Microsoft Paul »…) ;
- *   - robotVoice : CYR-1, l'assistant IA, voix de femme française un peu plus
- *                  aiguë et synthétique (« Hortense », « Julie », « Denise »…).
+ *   - wellVoice : le présentateur en costume, voix d'homme française
+ *                 (voix « Natural » d'Edge, sinon « Microsoft Paul »…).
+ * (La classe gère plusieurs voix sans chevauchement si on en ajoute une.)
  *
  * Pour paraître plus humaine : débit légèrement ralenti, texte lu phrase par
  * phrase avec de courtes respirations.
@@ -143,6 +142,3 @@ class Voice {
 
 // Le présentateur en costume : voix d'homme, posée
 export const wellVoice = new Voice({ gender: "male", rate: 0.9, pitch: 1, fallbackPitch: 0.75 });
-
-// CYR-1 : voix de femme, plus vive et un peu « synthétique »
-export const robotVoice = new Voice({ gender: "female", rate: 1.02, pitch: 1.18, fallbackPitch: 1.35, titlePause: 300, sentencePause: 200 });
