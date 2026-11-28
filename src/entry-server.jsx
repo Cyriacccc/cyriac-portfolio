@@ -9,6 +9,12 @@ import { projects, SITE_URL } from "./data/projects.js";
 // Routes à prérendre, avec leurs métadonnées pour le <head>
 export const routes = [
   { url: "/", file: "index.html" },
+  {
+    url: "/classique",
+    file: "classique.html",
+    title: "Cyriac Dupouey — Portfolio (version classique)",
+    description: "Portfolio de Cyriac Dupouey, élève ingénieur IA à l'ENSC Bordeaux INP : projets, compétences, films et parcours.",
+  },
   ...projects.map((project) => ({
     url: `/projects/${project.slug}`,
     file: `projects/${project.slug}.html`,

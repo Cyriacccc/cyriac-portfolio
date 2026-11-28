@@ -33,6 +33,9 @@ import { skills } from "./data/skills";
 // Leur contenu est dans src/data/projects.js.
 const ProjectPage = lazy(() => import("./pages/ProjectPage"));
 
+// Accueil en 3D (la scène three.js est chargée à part, dans la page)
+import Home3D from "./pages/Home3D";
+
 import "./styles/global.css";
 
 function HomePage() {
@@ -633,7 +636,8 @@ export function AppRoutes() {
       <MotionConfig reducedMotion="user">
         <Suspense fallback={<div className="page-loading" aria-busy="true" />}>
           <Routes>
-            <Route path="/" element={<HomePage />} />
+            <Route path="/" element={<Home3D fallback={<HomePage />} />} />
+            <Route path="/classique" element={<HomePage />} />
             <Route path="/projects/:slug" element={<ProjectPage />} />
             <Route path="*" element={<HomePage />} />
           </Routes>

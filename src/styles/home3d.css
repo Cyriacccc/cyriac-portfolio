@@ -1,0 +1,530 @@
+/* =========================================
+   ACCUEIL 3D — « LE PUITS » (src/pages/Home3D.jsx)
+   Serif Bodoni Moda pour les titres, Jost pour le texte.
+   ========================================= */
+
+.well-page {
+  --well-bg: #07060a;
+  --well-ink: #f1ece4;
+  --well-muted: rgba(241, 236, 228, 0.66);
+  --well-line: rgba(241, 236, 228, 0.22);
+  --well-serif: "Bodoni Moda", Didot, "Bodoni 72", serif;
+  --well-sans: "Jost", Futura, "Avenir Next", sans-serif;
+
+  position: relative;
+  color: var(--well-ink);
+  background: var(--well-bg);
+  font-family: var(--well-sans);
+  font-weight: 300;
+  letter-spacing: 0.01em;
+  text-align: left;
+}
+
+.well-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  opacity: 0;
+  transition: opacity 1.6s ease;
+}
+
+.well-page.is-ready .well-canvas {
+  opacity: 1;
+}
+
+.well-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 75% at 0% 100%, rgba(7, 6, 10, 0.88), rgba(7, 6, 10, 0.55) 45%, transparent 75%),
+    linear-gradient(to bottom, rgba(7, 6, 10, 0.55), transparent 16%);
+}
+
+/* Écran d'entrée affiché : les chapitres restent cachés dessous */
+.well-page.is-gated .well-chapters,
+.well-page.is-gated .well-rail {
+  opacity: 0 !important;
+}
+
+/* La descente : hauteur de défilement */
+.well-scroll {
+  height: 1000vh;
+}
+
+/* ---------- Barre du haut ---------- */
+
+.well-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px clamp(20px, 4vw, 48px);
+  pointer-events: none;
+}
+
+.well-logo,
+.well-bar-links a,
+.well-bar-links button {
+  pointer-events: auto;
+}
+
+.well-logo {
+  color: var(--well-ink);
+  font-family: var(--well-serif);
+  font-size: 1.35rem;
+  font-style: italic;
+  text-decoration: none;
+}
+
+.well-bar-links {
+  display: flex;
+  gap: clamp(14px, 2.4vw, 30px);
+}
+
+.well-bar-links a,
+.well-bar-links button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--well-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.3s ease;
+}
+
+.well-bar-links a:hover,
+.well-bar-links button:hover {
+  color: var(--well-ink);
+}
+
+/* ---------- Chapitres ---------- */
+
+.well-chapters {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.well-chapter {
+  position: absolute;
+  left: clamp(20px, 5vw, 72px);
+  bottom: clamp(36px, 9vh, 96px);
+  width: min(520px, calc(100vw - 40px));
+  will-change: opacity, transform;
+  text-shadow: 0 2px 30px rgba(0, 0, 0, 0.65);
+}
+
+.well-kicker {
+  display: block;
+  margin-bottom: 14px;
+  color: var(--well-muted);
+  font-family: var(--well-sans);
+  font-size: 0.74rem;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.well-title {
+  margin: 0 0 18px;
+  color: var(--well-ink);
+  font-family: var(--well-serif);
+  font-size: clamp(2.6rem, 6.2vw, 5.6rem);
+  font-weight: 400;
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+}
+
+.well-chapter-intro .well-title {
+  font-size: clamp(3.4rem, 9vw, 8.5rem);
+}
+
+.well-chapter-screens .well-title,
+.well-chapter-speed .well-title,
+.well-chapter-outro .well-title,
+.well-chapter-about .well-title,
+.well-chapter-skills .well-title {
+  font-size: clamp(2.2rem, 4.6vw, 4.2rem);
+}
+
+.well-quote {
+  margin: -6px 0 14px;
+  color: var(--well-ink);
+  font-family: var(--well-serif);
+  font-size: 1.15rem;
+  font-style: italic;
+}
+
+.well-text {
+  max-width: 460px;
+  margin: 0;
+  color: var(--well-muted);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.well-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  margin-top: 22px;
+}
+
+.well-actions:empty {
+  display: none;
+}
+
+.well-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 4px;
+  border: 0;
+  border-bottom: 1px solid var(--well-line);
+  background: none;
+  color: var(--well-ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.3s ease, gap 0.3s ease;
+}
+
+.well-link:hover {
+  gap: 12px;
+  border-color: var(--well-ink);
+}
+
+.well-link-quiet {
+  color: var(--well-muted);
+}
+
+.well-hint {
+  display: block;
+  margin-top: 34px;
+  color: var(--well-muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  animation: well-hint 2.4s ease-in-out infinite;
+}
+
+@keyframes well-hint {
+  0%, 100% { transform: translateY(0); opacity: 0.6; }
+  50% { transform: translateY(6px); opacity: 1; }
+}
+
+.well-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  margin-top: 24px;
+}
+
+.well-contact a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--well-ink);
+  font-size: 0.92rem;
+  text-decoration: none;
+  border-bottom: 1px solid var(--well-line);
+}
+
+.well-contact a:hover {
+  border-color: var(--well-ink);
+}
+
+/* ---------- Liste des projets (droite) ---------- */
+
+.well-rail {
+  position: fixed;
+  right: clamp(20px, 4vw, 48px);
+  top: 50%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  transform: translateY(-50%);
+}
+
+.well-rail button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgba(241, 236, 228, 0.42);
+  font-family: var(--well-sans);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: color 0.3s ease, transform 0.3s ease;
+}
+
+.well-rail button:hover,
+.well-rail button.is-active {
+  color: var(--well-ink);
+}
+
+.well-rail button.is-active {
+  transform: translateX(-6px);
+}
+
+.well-rail button.is-active::before {
+  content: "— ";
+}
+
+/* ---------- Étiquette de survol ---------- */
+
+.well-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  padding: 7px 12px;
+  border: 1px solid var(--well-line);
+  border-radius: 999px;
+  background: rgba(7, 6, 10, 0.72);
+  color: var(--well-ink);
+  font-family: var(--well-sans);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  backdrop-filter: blur(6px);
+}
+
+.well-cursor span {
+  margin-right: 6px;
+  color: var(--well-muted);
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.well-cursor.is-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .well-cursor {
+    display: none;
+  }
+}
+
+/* ---------- Écran d'entrée ---------- */
+
+.well-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(ellipse at center, rgba(7, 6, 10, 0.62), rgba(7, 6, 10, 0.95) 72%);
+  text-align: center;
+}
+
+.well-gate-title {
+  margin: 0;
+  font-family: var(--well-serif);
+  font-size: clamp(3.6rem, 10vw, 8rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.well-gate-text {
+  margin: 16px 0 34px;
+  color: var(--well-muted);
+  font-size: 1rem;
+}
+
+.well-gate-actions {
+  display: flex;
+  gap: 28px;
+  align-items: center;
+}
+
+.well-gate-actions button,
+.well-gate-actions a {
+  padding: 0 0 4px;
+  border: 0;
+  border-bottom: 1px solid var(--well-line);
+  background: none;
+  color: var(--well-ink);
+  font: inherit;
+  font-size: 0.8rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.well-gate-actions button {
+  border-color: var(--well-ink);
+}
+
+.well-gate-actions a {
+  color: var(--well-muted);
+}
+
+/* ---------- Index plein écran ---------- */
+
+.well-index {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(24px, 8vw, 120px);
+  overflow-y: auto;
+  background: rgba(7, 6, 10, 0.94);
+  color: var(--well-ink);
+  font-family: "Jost", Futura, sans-serif;
+  backdrop-filter: blur(10px);
+}
+
+.well-index ol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.well-index li button,
+.well-index li a {
+  display: flex;
+  align-items: baseline;
+  gap: 22px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: rgba(241, 236, 228, 0.82);
+  font-family: "Bodoni Moda", Didot, serif;
+  font-size: clamp(1.6rem, 3.4vw, 2.8rem);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.25s ease, transform 0.25s ease;
+}
+
+.well-index li button:hover,
+.well-index li a:hover {
+  color: #ffffff;
+  transform: translateX(8px);
+}
+
+.well-index li span {
+  min-width: 180px;
+  color: rgba(241, 236, 228, 0.5);
+  font-family: "Jost", Futura, sans-serif;
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.well-index-close {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  padding: 8px;
+  border: 0;
+  background: none;
+  color: #f1ece4;
+  cursor: pointer;
+}
+
+/* ---------- Lecteur vidéo ---------- */
+
+.well-video {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(7, 6, 10, 0.9);
+  backdrop-filter: blur(10px);
+}
+
+.well-video-frame {
+  width: min(1000px, 100%);
+}
+
+.well-video-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  color: #f1ece4;
+  font-family: "Bodoni Moda", Didot, serif;
+  font-size: 1.3rem;
+}
+
+.well-video-head button {
+  padding: 6px;
+  border: 0;
+  background: none;
+  color: #f1ece4;
+  cursor: pointer;
+}
+
+.well-video iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 8px;
+}
+
+/* ---------- Mobile ---------- */
+
+@media (max-width: 760px) {
+  .well-rail {
+    display: none;
+  }
+
+  .well-chapter {
+    bottom: 92px; /* au-dessus de la bulle de l'assistant */
+  }
+
+  .well-shade {
+    background:
+      linear-gradient(to top, rgba(7, 6, 10, 0.94), rgba(7, 6, 10, 0.7) 42%, transparent 68%),
+      linear-gradient(to bottom, rgba(7, 6, 10, 0.55), transparent 14%);
+  }
+
+  .well-text {
+    font-size: 0.92rem;
+  }
+
+  .well-bar-links a[href="/classique"] {
+    display: none;
+  }
+}
