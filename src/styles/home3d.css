@@ -825,3 +825,63 @@
     bottom: 40px;
   }
 }
+
+/* ---------- Bulle de CYR-1 ---------- */
+
+.well-cyr-bubble {
+  position: fixed;
+  right: clamp(110px, 12vw, 190px);
+  bottom: clamp(150px, 22vh, 210px);
+  z-index: 3;
+  max-width: 270px;
+  padding: 12px 15px;
+  border: 1px solid rgba(79, 240, 255, 0.5);
+  border-radius: 16px 16px 4px 16px;
+  background: linear-gradient(160deg, rgba(10, 18, 40, 0.96), rgba(5, 8, 16, 0.96));
+  box-shadow: 0 0 24px -6px rgba(79, 240, 255, 0.55), 0 14px 30px -12px rgba(0, 0, 0, 0.8);
+  color: #e9fbff;
+  font-family: var(--well-sans);
+  font-size: 0.86rem;
+  line-height: 1.5;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(10px) scale(0.92);
+  transform-origin: 100% 100%;
+  transition: opacity 0.4s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.well-cyr-bubble::after {
+  content: "";
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  border-right: 1px solid rgba(79, 240, 255, 0.5);
+  border-bottom: 1px solid rgba(79, 240, 255, 0.5);
+  background: #070b16;
+  transform: rotate(-20deg) skewX(20deg);
+}
+
+.well-cyr-bubble.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.well-cyr-name {
+  display: block;
+  margin-bottom: 4px;
+  color: #4ff0ff;
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 760px) {
+  .well-cyr-bubble {
+    right: 90px;
+    bottom: 110px;
+    max-width: 220px;
+    font-size: 0.8rem;
+  }
+}

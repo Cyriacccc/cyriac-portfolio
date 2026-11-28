@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import Modal from "../components/Modal";
 import WellAssistant from "../components/WellAssistant";
 import { wellAudio } from "../three/WellAudio";
-import { wellVoice } from "../three/WellVoice";
+import { robotVoice, wellVoice } from "../three/WellVoice";
 import { GithubIcon, LinkedinIcon } from "../components/BrandIcons";
 import { CHAPTERS, FILMS, SCREEN_CHAPTERS, SCREENS } from "../data/well";
 import "../styles/home3d.css";
@@ -33,6 +33,16 @@ function visibility(p, [a, b]) {
 
 const screenOf = (key) => SCREENS.find((s) => s.key === key);
 
+// Bulles de CYR-1 (l'assistant IA) pour rappeler qu'il est là
+const CYR_LINES = [
+  "Bonjour ! Je suis CYR-1, l'assistant IA de Cyriac. Une question ? Cliquez sur moi.",
+  "Je connais tout son parcours : projets, stages, compétences. Demandez-moi !",
+  "Besoin de son CV ou de ses coordonnées ? Je peux vous aider.",
+  "Curieux de Dispute Agent ou de Video Assistant ? Je vous explique tout.",
+  "I also speak English. Ask me anything about Cyriac!",
+];
+
+
 export default function Home3D({ fallback }) {
   const navigate = useNavigate();
   const canvasRef = useRef(null);
@@ -58,7 +68,7 @@ export default function Home3D({ fallback }) {
   const filmRef = useRef(0);
   const [chatOpen, setChatOpen] = useState(false);
   const [filmIndex, setFilmIndex] = useState(0);
-  const [robotHint, setRobotHint] = useState(false);
+  const [bubble, setBubble] = useState(""); // texte de la bulle de CYR-1
   const lastSwipeRef = useRef(0);
 
   const FILM_VOLUME = 0.28;
@@ -84,9 +94,6 @@ export default function Home3D({ fallback }) {
     if (withSound) wellAudio.playEntry();
     sceneRef.current?.playIntro();
     sceneRef.current?.setFilmAudio(withSound, FILM_VOLUME);
-    // Invitation à parler au robot quelques secondes après l'entrée
-    setTimeout(() => setRobotHint(true), 5000);
-    setTimeout(() => setRobotHint(false), 14000);
   };
 
   const toggleSound = () => {
@@ -94,7 +101,10 @@ export default function Home3D({ fallback }) {
     wellAudio.preferred = next;
     wellAudio.setEnabled(next);
     setSoundOn(next);
-    if (!next) wellVoice.stop();
+    if (!next) {
+      wellVoice.stop();
+      robotVoice.stop();
+    }
     sceneRef.current?.setFilmAudio(next, FILM_VOLUME);
   };
 
@@ -132,6 +142,9 @@ export default function Home3D({ fallback }) {
     sceneRef.current?.release();
   };
   const closeChat = useCallback(() => setChatOpen(false), []);
+  const speakCyr = useCallback((text) => robotVoice.sayAfter(text, 150, { interrupt: true }), []);
+  const stopCyr = useCallback(() => robotVoice.stop(), []);
+  const cyrThinking = useCallback((thinking) => sceneRef.current?.setRobotThinking(thinking), []);
 
   // Où en est le visiteur dans le puits (affiché par CYR-1, le chatbot)
   const chatContext = useCallback(() => {
@@ -166,6 +179,31 @@ export default function Home3D({ fallback }) {
   useEffect(() => {
     sceneRef.current?.setRobotActive(chatOpen);
   }, [chatOpen]);
+
+  // Bulle de CYR-1 : rappelle sa présence (et la lit si le son est activé)
+  useEffect(() => {
+    if (!entered || chatOpen) {
+      setBubble("");
+      return undefined;
+    }
+    let line = 0;
+    let hideTimer = null;
+    const show = () => {
+      const text = CYR_LINES[line % CYR_LINES.length];
+      line += 1;
+      setBubble(text);
+      if (wellAudio.enabled) robotVoice.sayAfter(text, 250, { interrupt: false });
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => setBubble(""), 7500);
+    };
+    const first = setTimeout(show, 6000);
+    const every = setInterval(show, 30000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(every);
+      clearTimeout(hideTimer);
+    };
+  }, [entered, chatOpen]);
 
   // Fait défiler jusqu'au début d'un chapitre
   const goToChapter = (chapter) => {
@@ -205,6 +243,8 @@ export default function Home3D({ fallback }) {
     }
 
     wellVoice.init();
+    robotVoice.init();
+    robotVoice.onTalk = (talking) => sceneRef.current?.setRobotTalking(talking);
     wellVoice.onTalk = (talking) => {
       sceneRef.current?.setTalking(talking);
       sceneRef.current?.setFilmAudio(wellAudio.enabled, talking ? FILM_VOLUME_UNDER_VOICE : FILM_VOLUME);
@@ -232,7 +272,8 @@ export default function Home3D({ fallback }) {
           onFailure: (reason) => setFailure(reason),
           films: FILMS,
           onRobot: () => {
-            setRobotHint(false);
+            setBubble("");
+            robotVoice.stop();
             setChatOpen((open) => !open);
           },
           onFilmPick: (index) => changeFilm(index),
@@ -350,6 +391,8 @@ export default function Home3D({ fallback }) {
       wellAudio.setEnabled(false);
       wellVoice.stop();
       wellVoice.onTalk = null;
+      robotVoice.stop();
+      robotVoice.onTalk = null;
     };
   }, [runTarget, changeFilm]);
 
@@ -634,13 +677,22 @@ export default function Home3D({ fallback }) {
         )}
       </AnimatePresence>
 
-      {/* Invitation à parler au robot (coin bas droit) */}
-      <div className={`well-robot-hint ${robotHint && !chatOpen ? "is-visible" : ""}`} aria-hidden="true">
-        Une question ? Cliquez sur le robot.
+      {/* Bulle de CYR-1, au-dessus de lui (coin bas droit) */}
+      <div className={`well-cyr-bubble ${bubble ? "is-visible" : ""}`} aria-live="polite">
+        <span className="well-cyr-name">CYR-1 · assistant IA</span>
+        {bubble}
       </div>
 
       {/* Chatbot du portfolio (interface spatiale propre à la 3D), ouvert par le robot */}
-      <WellAssistant open={chatOpen} onClose={closeChat} getContext={chatContext} />
+      <WellAssistant
+        open={chatOpen}
+        onClose={closeChat}
+        getContext={chatContext}
+        soundOn={soundOn}
+        onSpeak={speakCyr}
+        onStopSpeaking={stopCyr}
+        onThinking={cyrThinking}
+      />
 
       {/* Hauteur de défilement : la descente */}
       <div className="well-scroll" aria-hidden="true" />
