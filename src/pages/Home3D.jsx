@@ -293,6 +293,7 @@ export default function Home3D({ fallback }) {
           `Images/s : ${st.fps.toFixed(0)}  (images rendues : ${st.frames})`,
           `Progression : ${(p * 100).toFixed(1)} %  · défilement : ${Math.round(window.scrollY)} px`,
           `Contexte perdu : ${st.lost} fois${scene.lost ? " (EN COURS)" : ""}`,
+          `Luminosité mesurée : ${st.luminance < 0 ? "—" : st.luminance.toFixed(1)}  · mode : ${st.mode}`,
           `Erreur : ${st.error || "aucune"}`,
         ].join("\n");
       }
@@ -342,7 +343,7 @@ export default function Home3D({ fallback }) {
   const debug = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug");
 
   return (
-    <div className={`well-page ${ready ? "is-ready" : ""} ${entered ? "" : "is-gated"}`}>
+    <div className={`well-page ${ready ? "is-ready" : ""} ${entered ? "" : "is-gated"}`} translate="no">
       <canvas ref={canvasRef} className="well-canvas" aria-hidden="true" />
       {/* Ombre en bas à gauche : lisibilité du texte sur les écrans */}
       <div className="well-shade" aria-hidden="true" />

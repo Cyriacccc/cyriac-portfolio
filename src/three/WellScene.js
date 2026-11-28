@@ -188,7 +188,9 @@ export class WellScene {
     this.robotActive = false;
     this.hoveredMesh = null;
     this.onFailure = onFailure; // (raison) => void : rendu 3D interrompu
-    this.stats = { fps: 0, frames: 0, lost: 0, error: "", gpu: "" };
+    this.stats = { fps: 0, frames: 0, lost: 0, error: "", gpu: "", luminance: -1, mode: "complet" };
+    // Surveillance de l'image noire : mesure toutes les 2 s, mode allégé si besoin
+    this.watch = { t: 0, black: 0, step: 0 };
     this.mobile = mobile;
     // Interrupteurs de diagnostic (adresse ?noblur, ?nohover)
     this.options = { blur: !options.noBlur, hover: !options.noHover };
@@ -231,7 +233,8 @@ export class WellScene {
 
   initRenderer() {
     const renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: this.mobile, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.mobile ? 1.25 : 1.5));
+    // Résolution plafonnée à la taille réelle de l'écran (moins de charge GPU)
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     renderer.setClearColor(BG);
     this.renderer = renderer;
@@ -825,12 +828,68 @@ export class WellScene {
 
     this.updateHover(dt);
 
+    this.render(time);
+    this.watchFrame(dt);
+  }
+
+  render(time) {
     if (this.composer) {
       this.blurPass.uniforms.uStrength.value = clamp(Math.abs(this.velocity) * 0.3, 0, 0.07);
       this.blurPass.uniforms.uTime.value = time;
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
+    }
+  }
+
+  // Luminosité moyenne de quelques zones de l'image qui vient d'être rendue
+  sampleFrame() {
+    const gl = this.renderer.getContext();
+    const w = gl.drawingBufferWidth;
+    const h = gl.drawingBufferHeight;
+    const size = 12;
+    const pixels = new Uint8Array(size * size * 4);
+    let sum = 0;
+    let count = 0;
+    for (const [fx, fy] of [[0.3, 0.5], [0.5, 0.65], [0.7, 0.5], [0.5, 0.35], [0.85, 0.75]]) {
+      gl.readPixels(Math.floor(w * fx), Math.floor(h * fy), size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      for (let i = 0; i < pixels.length; i += 4) sum += pixels[i] + pixels[i + 1] + pixels[i + 2];
+      count += size * size * 3;
+    }
+    return sum / count;
+  }
+
+  watchFrame(dt) {
+    const W = this.watch;
+    W.t += dt;
+    if (W.t < 2 || this.intro < 1 || this.launch) return;
+    W.t = 0;
+    const luminance = this.sampleFrame();
+    this.stats.luminance = luminance;
+    // Fond du puits seul ≈ 7 : en dessous de 9, plus rien ne s'affiche
+    if (luminance >= 9) {
+      W.black = 0;
+      return;
+    }
+    // Image entièrement noire deux fois de suite : on allège le rendu
+    W.black += 1;
+    if (W.black < 2) return;
+    W.black = 0;
+    W.step += 1;
+    console.warn(`[Puits] Image noire détectée, passage en mode allégé (étape ${W.step})`);
+    if (W.step === 1 && this.composer) {
+      this.composer.dispose();
+      this.composer = null;
+      this.stats.mode = "sans effets";
+    } else if (W.step <= 2) {
+      this.renderer.setPixelRatio(0.75);
+      this.handleResize();
+      for (const video of this.videos) video.pause();
+      this.stats.mode = "allégé (résolution réduite, vidéos figées)";
+    } else {
+      this.stats.mode = "abandon";
+      this.onFailure?.("l'image 3D reste noire sur cet ordinateur");
+      this.running = false;
     }
   }
 
