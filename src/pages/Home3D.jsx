@@ -222,6 +222,7 @@ export default function Home3D({ fallback }) {
           },
           onFilmPick: (index) => changeFilm(index),
         });
+        if (params.has("debug")) window.__well = sceneRef.current;
         setReady(true);
       })
       .catch((error) => {

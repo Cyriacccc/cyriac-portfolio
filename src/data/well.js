@@ -27,8 +27,8 @@ export const SCREENS = [
  * Un clic sur le film du centre ouvre le film complet (YouTube).
  */
 export const FILMS = [
-  { youtubeId: "Wjgg3IM3MlQ", title: "Cancun", subtitle: "Film de voyage, pendant la coupe du monde.", poster: "/well/films/cancun.jpg", clip: null },
-  { youtubeId: "so7wb61BT94", title: "New York", subtitle: "Montage créatif sur la vie rapide de New York.", poster: "/well/films/newyork.jpg", clip: null },
+  { youtubeId: "Wjgg3IM3MlQ", title: "Cancun", subtitle: "Film de voyage, pendant la coupe du monde.", poster: "/well/films/cancun.jpg", clip: "/well/films/cancun.webm" },
+  { youtubeId: "so7wb61BT94", title: "New York", subtitle: "Montage créatif sur la vie rapide de New York.", poster: "/well/films/newyork.jpg", clip: "/well/films/newyork.webm" },
 ];
 
 /*
