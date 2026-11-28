@@ -133,6 +133,19 @@ export default function Home3D({ fallback }) {
   };
   const closeChat = useCallback(() => setChatOpen(false), []);
 
+  // Où en est le visiteur dans le puits (affiché par CYR-1, le chatbot)
+  const chatContext = useCallback(() => {
+    const p = sceneRef.current?.progress ?? 0;
+    const chapter = [...CHAPTERS].reverse().find((c) => c.range[0] <= p + 0.001) ?? CHAPTERS[0];
+    const index = SCREEN_CHAPTERS.indexOf(chapter);
+    return {
+      level: index >= 0 ? `Niveau ${String(index + 1).padStart(2, "0")}` : "Surface",
+      title: chapter.title,
+      depth: Math.round(p * 120),
+      ask: chapter.ask ?? null,
+    };
+  }, []);
+
   const closeVideo = () => {
     setVideo(null);
     sceneRef.current?.release();
@@ -627,7 +640,7 @@ export default function Home3D({ fallback }) {
       </div>
 
       {/* Chatbot du portfolio (interface spatiale propre à la 3D), ouvert par le robot */}
-      <WellAssistant open={chatOpen} onClose={closeChat} />
+      <WellAssistant open={chatOpen} onClose={closeChat} getContext={chatContext} />
 
       {/* Hauteur de défilement : la descente */}
       <div className="well-scroll" aria-hidden="true" />

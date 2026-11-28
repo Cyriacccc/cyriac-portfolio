@@ -59,6 +59,7 @@ export const CHAPTERS = [
     title: "GitHub",
     text: "Mes dépôts et mon code : projets personnels et travaux d'école, en Python, C#, Java et JavaScript.",
     action: "Ouvrir GitHub ↗",
+    ask: "Quels langages et outils utilise-t-il ?",
   },
   {
     id: "linkedin",
@@ -68,6 +69,7 @@ export const CHAPTERS = [
     title: "LinkedIn",
     text: "Mon parcours professionnel et mes expériences, du Laboratoire de Cyberjustice de Montréal à DB Alternative.",
     action: "Voir le profil ↗",
+    ask: "Quelles sont ses expériences professionnelles ?",
   },
   {
     id: "cv",
@@ -77,6 +79,7 @@ export const CHAPTERS = [
     title: "Mon CV",
     text: "Élève ingénieur IA en dernière année à l'ENSC (Bordeaux INP), stage de recherche au Laboratoire de Cyberjustice. Tout mon parcours sur une page.",
     action: "Ouvrir le CV ↗",
+    ask: "Quelle est sa formation ?",
     download: true,
   },
   {
@@ -85,6 +88,7 @@ export const CHAPTERS = [
     screen: "va",
     kicker: "04 — Projet personnel",
     title: "Video Assistant",
+    ask: "Comment fonctionne Video Assistant ?",
     quote: "« Moins de rushes, plus de moments. »",
     text: "Un outil basé sur Python et la vision par ordinateur, conçu pour analyser une vidéo et sélectionner automatiquement des séquences potentiellement intéressantes afin de générer un Best Of.",
     action: "Découvrir le projet →",
@@ -95,6 +99,7 @@ export const CHAPTERS = [
     screen: "da",
     kicker: "05 — Stage de recherche",
     title: "Dispute Agent",
+    ask: "Quels résultats pour Dispute Agent ?",
     quote: "« La médiation fait la différence. »",
     text: "Des agents LLM négocient un litige, avec ou sans médiateur IA, puis un jury de trois LLM évalue la médiation. Développé au Laboratoire de Cyberjustice de Montréal.",
     action: "Découvrir le projet →",
@@ -107,6 +112,7 @@ export const CHAPTERS = [
     title: "Mes vidéos",
     text: "Films de voyage montés et étalonnés sous DaVinci Resolve : Cancun pendant la coupe du monde, et la vie rapide de New York.",
     action: "Voir mes vidéos ▶",
+    ask: "Avec quels logiciels monte-t-il ses vidéos ?",
   },
   {
     id: "contact",
@@ -116,6 +122,7 @@ export const CHAPTERS = [
     title: "Me contacter",
     text: "Je recherche un stage de fin d'études de 6 mois en IA / machine learning à partir de février 2027.",
     action: "Me contacter →",
+    ask: "Comment le contacter ?",
   },
 ];
 

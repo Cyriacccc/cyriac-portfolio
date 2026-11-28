@@ -279,7 +279,13 @@ export class WellScene {
 
   initTextures() {
     this.videos = [];
+    this.videoByKey = new Map();
     this.textures = new Map();
+    this.pending = this.sources.length; // écrans pas encore chargés
+    this.readySince = -1; // instant où tout est chargé (pour la surveillance)
+    const loaded = () => {
+      this.pending -= 1;
+    };
     const loader = new THREE.TextureLoader();
 
     for (const source of this.sources) {
@@ -288,12 +294,25 @@ export class WellScene {
         const video = document.createElement("video");
         Object.assign(video, { src: source.src, muted: true, loop: true, playsInline: true, preload: "auto", crossOrigin: "anonymous" });
         video.setAttribute("muted", "");
+        video.setAttribute("playsinline", "");
         video.play().catch(() => {});
         this.videos.push(video);
+        this.videoByKey.set(source.key, video);
         texture = new THREE.VideoTexture(video);
         video.addEventListener("loadedmetadata", () => this.fitTexture(source.key, video.videoWidth, video.videoHeight));
+        video.addEventListener("loadeddata", loaded, { once: true });
+        // dès que la vidéo peut jouer, on s'assure qu'elle joue
+        video.addEventListener("canplay", () => video.paused && video.play().catch(() => {}));
       } else {
-        texture = loader.load(source.src, (t) => this.fitTexture(source.key, t.image.width, t.image.height));
+        texture = loader.load(
+          source.src,
+          (t) => {
+            this.fitTexture(source.key, t.image.width, t.image.height);
+            loaded();
+          },
+          undefined,
+          loaded
+        );
       }
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.minFilter = THREE.LinearFilter;
@@ -481,7 +500,9 @@ export class WellScene {
       let video = null;
       if (film.clip) {
         video = document.createElement("video");
-        Object.assign(video, { src: film.clip, loop: true, playsInline: true, preload: "auto", crossOrigin: "anonymous", muted: true });
+        // Extrait chargé seulement en arrivant sur « Mes vidéos » : il ne prend pas
+        // de connexion aux vidéos des écrans pendant le chargement du puits
+        Object.assign(video, { src: film.clip, loop: true, playsInline: true, preload: "none", crossOrigin: "anonymous", muted: true });
         video.addEventListener("loadedmetadata", () => this.fitTexture(key, video.videoWidth, video.videoHeight));
         texture = new THREE.VideoTexture(video);
       } else {
@@ -539,6 +560,10 @@ export class WellScene {
     this.canvas.addEventListener("pointermove", this.handleMove);
     this.canvas.addEventListener("pointerleave", this.handleLeave);
     this.canvas.addEventListener("click", this.handleClick);
+    // Certains navigateurs refusent la lecture automatique avant un geste :
+    // on relance les vidéos au premier clic, toucher, défilement ou touche.
+    this.handleGesture = () => this.ensurePlaying();
+    for (const type of ["pointerdown", "touchstart", "wheel", "keydown"]) window.addEventListener(type, this.handleGesture, { passive: true });
     this.raycaster = new THREE.Raycaster();
   }
 
@@ -561,8 +586,21 @@ export class WellScene {
       u.uUvOffset.value = entry.offset;
       u.uBorder.value.set(this.sources.find((s) => s.key === key)?.color ?? "#ffffff");
       this.feature = key;
+      // Le CV défile depuis le haut dès que son écran apparaît
+      const video = this.videoByKey.get(key);
+      if (key === "cv" && video) {
+        video.currentTime = 0;
+        video.play().catch(() => {});
+      }
     }
     this.featureMix = key ? mix : 0;
+  }
+
+  // Les vidéos des écrans doivent toujours jouer (jamais figées)
+  ensurePlaying() {
+    for (const video of this.videos) {
+      if (video.paused && video.readyState >= 2) video.play().catch(() => {});
+    }
   }
 
   // Film affiché au centre du carrousel
@@ -829,7 +867,13 @@ export class WellScene {
     this.updateHover(dt);
 
     this.render(time);
-    this.watchFrame(dt);
+    this.playCheck = (this.playCheck ?? 0) + dt;
+    if (this.playCheck > 1.5) {
+      this.playCheck = 0;
+      this.ensurePlaying();
+    }
+    if (this.pending <= 0 && this.readySince < 0) this.readySince = time;
+    this.watchFrame(dt, time);
   }
 
   render(time) {
@@ -859,10 +903,12 @@ export class WellScene {
     return sum / count;
   }
 
-  watchFrame(dt) {
+  watchFrame(dt, time) {
     const W = this.watch;
     W.t += dt;
     if (W.t < 2 || this.intro < 1 || this.launch) return;
+    // Pas pendant le chargement (écrans encore noirs) : 4 s après que tout est chargé
+    if (this.readySince < 0 || time - this.readySince < 4) return;
     W.t = 0;
     const luminance = this.sampleFrame();
     this.stats.luminance = luminance;
@@ -884,8 +930,7 @@ export class WellScene {
     } else if (W.step <= 2) {
       this.renderer.setPixelRatio(0.75);
       this.handleResize();
-      for (const video of this.videos) video.pause();
-      this.stats.mode = "allégé (résolution réduite, vidéos figées)";
+      this.stats.mode = "allégé (résolution réduite)";
     } else {
       this.stats.mode = "abandon";
       this.onFailure?.("l'image 3D reste noire sur cet ordinateur");
@@ -932,6 +977,7 @@ export class WellScene {
     this.canvas.removeEventListener("pointermove", this.handleMove);
     this.canvas.removeEventListener("pointerleave", this.handleLeave);
     this.canvas.removeEventListener("click", this.handleClick);
+    for (const type of ["pointerdown", "touchstart", "wheel", "keydown"]) window.removeEventListener(type, this.handleGesture);
     this.canvas.removeEventListener("webglcontextlost", this.handleLost);
     this.canvas.removeEventListener("webglcontextrestored", this.handleRestored);
     clearTimeout(this.lostTimer);

@@ -417,3 +417,160 @@
     animation: none;
   }
 }
+
+/* =========================================
+   TOUCHE PERSONNELLE : CYR-1
+   ========================================= */
+
+/* Emblème : casque de l'astronaute sur son orbite */
+.wa-emblem {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+
+.wa-emblem-orbit {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(127, 214, 255, 0.4);
+  border-radius: 50%;
+  transform: rotateX(62deg);
+  animation: wa-spin 5s linear infinite;
+}
+
+.wa-emblem-orbit span {
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: #ffd27f;
+  box-shadow: 0 0 8px #ffd27f;
+}
+
+.wa-helmet {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #d7dde8 70%, #a9b2c2);
+  box-shadow: 0 0 14px rgba(127, 214, 255, 0.45);
+}
+
+.wa-visor {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 8px;
+  height: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 7px;
+  background: linear-gradient(to bottom, #0a1a44 0%, #163c8c 45%, #2fb7e6 72%, #e3b25a 92%);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.5);
+}
+
+.wa-visor i {
+  width: 3px;
+  height: 5px;
+  border-radius: 2px;
+  background: #4ff0ff;
+  box-shadow: 0 0 6px #4ff0ff;
+  animation: wa-eyes 4s infinite;
+}
+
+@keyframes wa-eyes {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.15); }
+}
+
+/* Onde de signal */
+.wa-signal {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  margin-right: 2px;
+}
+
+.wa-signal i {
+  width: 2px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--cyan);
+  opacity: 0.7;
+  animation: wa-wave 1.6s ease-in-out infinite;
+}
+
+.wa-signal i:nth-child(2) { animation-delay: 0.12s; }
+.wa-signal i:nth-child(3) { animation-delay: 0.24s; }
+.wa-signal i:nth-child(4) { animation-delay: 0.36s; }
+.wa-signal i:nth-child(5) { animation-delay: 0.48s; }
+
+.wa-signal.is-busy i {
+  animation-duration: 0.55s;
+  opacity: 1;
+}
+
+@keyframes wa-wave {
+  0%, 100% { height: 4px; }
+  50% { height: 18px; }
+}
+
+/* Position dans le puits */
+.wa-where {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 22px 0;
+  padding: 7px 12px;
+  border: 1px dashed rgba(127, 214, 255, 0.28);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transform: translateZ(26px);
+}
+
+.wa-where strong {
+  flex: 1;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: "Bodoni Moda", Didot, serif;
+  font-size: 0.95rem;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.wa-where span:last-child {
+  color: var(--cyan);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Suggestion liée à l'écran du moment */
+.wa-chips button.is-context {
+  border-color: rgba(255, 210, 127, 0.55);
+  background: rgba(255, 210, 127, 0.07);
+}
+
+.wa-chip-tag {
+  display: block;
+  margin-bottom: 2px;
+  color: #ffd27f;
+  font-size: 0.58rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}

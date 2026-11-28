@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { RotateCcw, Send, X } from "lucide-react";
 import { ACCUEIL, MENTION, SUGGESTIONS, TexteRiche, restantsTexte, useAssistant } from "./assistantCore";
@@ -11,12 +11,30 @@ import "../styles/wellAssistant.css";
  * la souris, et ses couches (en-tête, messages, saisie) sont à des profondeurs
  * différentes. Il jaillit depuis le robot à l'ouverture.
  * Même logique que la version classique (assistantCore).
+ *
+ * Touche personnelle : l'assistant s'appelle CYR-1 (comme Cyriac), son
+ * emblème reprend le casque de l'astronaute, il affiche en direct votre
+ * position dans le puits et propose une question liée à l'écran du moment.
+ * getContext() → { level, title, depth, ask }
  */
-export default function WellAssistant({ open, onClose }) {
+export default function WellAssistant({ open, onClose, getContext }) {
   const { messages, saisie, setSaisie, enCours, erreur, restants, envoyer, reinitialiser } = useAssistant();
   const cardRef = useRef(null);
   const finRef = useRef(null);
   const champRef = useRef(null);
+  const [where, setWhere] = useState(null);
+
+  // Position dans le puits, mise à jour tant que la fenêtre est ouverte
+  useEffect(() => {
+    if (!open || !getContext) return undefined;
+    const update = () => setWhere(getContext());
+    update();
+    const timer = setInterval(update, 600);
+    return () => clearInterval(timer);
+  }, [open, getContext]);
+
+  // Suggestions : celle de l'écran du moment, puis les questions générales
+  const suggestions = where?.ask ? [where.ask, ...SUGGESTIONS.filter((s) => s !== where.ask).slice(0, 2)] : SUGGESTIONS;
 
   // Suit la conversation (pas à l'ouverture : le message d'accueil reste visible en entier)
   useEffect(() => {
@@ -72,15 +90,27 @@ export default function WellAssistant({ open, onClose }) {
             <span className="wa-corner wa-corner-br" aria-hidden="true" />
 
             <header className="wa-head">
-              <span className="wa-orbit" aria-hidden="true">
-                <span />
+              {/* Emblème : le casque de l'astronaute, sur son orbite */}
+              <span className="wa-emblem" aria-hidden="true">
+                <span className="wa-emblem-orbit">
+                  <span />
+                </span>
+                <span className="wa-helmet">
+                  <span className="wa-visor">
+                    <i />
+                    <i />
+                  </span>
+                </span>
               </span>
               <div className="wa-head-text">
                 <span className="wa-kicker">
-                  <i aria-hidden="true" /> Canal ouvert · Assistant IA
+                  <i aria-hidden="true" /> Canal ouvert · CYR-1, assistant de bord
                 </span>
                 <strong className="wa-title">Une question sur Cyriac ?</strong>
               </div>
+              <span className={`wa-signal ${enCours ? "is-busy" : ""}`} aria-hidden="true">
+                <i /> <i /> <i /> <i /> <i />
+              </span>
               <div className="wa-head-actions">
                 {messages.length > 0 && (
                   <button type="button" onClick={reinitialiser} aria-label="Nouvelle conversation" title="Nouvelle conversation">
@@ -93,16 +123,26 @@ export default function WellAssistant({ open, onClose }) {
               </div>
             </header>
 
+            {/* Position dans le puits, en direct */}
+            {where && (
+              <div className="wa-where">
+                <span>{where.level}</span>
+                <strong>{where.title}</strong>
+                <span>−{where.depth} m</span>
+              </div>
+            )}
+
             <div className="wa-feed">
               <div className="wa-msg wa-bot">
-                <span className="wa-from">Transmission</span>
+                <span className="wa-from">CYR-1 · Transmission</span>
                 {ACCUEIL}
               </div>
 
               {messages.length === 0 && (
                 <div className="wa-chips">
-                  {SUGGESTIONS.map((s) => (
-                    <button key={s} type="button" onClick={() => envoyer(s)}>
+                  {suggestions.map((s, i) => (
+                    <button key={s} type="button" className={i === 0 && where?.ask ? "is-context" : ""} onClick={() => envoyer(s)}>
+                      {i === 0 && where?.ask && <span className="wa-chip-tag">Sur cet écran</span>}
                       {s}
                     </button>
                   ))}
@@ -111,7 +151,7 @@ export default function WellAssistant({ open, onClose }) {
 
               {messages.map((msg, i) => (
                 <div key={i} className={`wa-msg ${msg.role === "user" ? "wa-me" : "wa-bot"}`}>
-                  {msg.role === "assistant" && <span className="wa-from">Transmission</span>}
+                  {msg.role === "assistant" && <span className="wa-from">CYR-1 · Transmission</span>}
                   {msg.role === "assistant" ? <TexteRiche texte={msg.content} /> : msg.content}
                 </div>
               ))}
