@@ -297,3 +297,13 @@
   .pa-bulle span { transition: none; }
   .pa-attente span { animation: none; opacity: 0.6; }
 }
+
+/* Version 3D : l'assistant classique est masqué, le robot 3D le remplace */
+body.well-active .pa-global {
+  display: none !important;
+}
+
+/* Fenêtre de l'assistant ouverte depuis le robot : au-dessus du robot */
+.pa-panneau.pa-well {
+  bottom: 150px;
+}

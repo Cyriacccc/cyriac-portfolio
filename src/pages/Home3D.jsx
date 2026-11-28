@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { AnimatePresence, m } from "framer-motion";
 import { X } from "lucide-react";
 import Modal from "../components/Modal";
+import PortfolioAssistant from "../components/PortfolioAssistant";
 import { wellAudio } from "../three/WellAudio";
 import { wellVoice } from "../three/WellVoice";
 import { GithubIcon, LinkedinIcon } from "../components/BrandIcons";
@@ -53,7 +54,26 @@ export default function Home3D({ fallback }) {
   const [failure, setFailure] = useState("");
   const [soundOn, setSoundOn] = useState(false);
   const lastScreenRef = useRef(-1);
+  const activeRef = useRef(-1); // rubrique affichée (index dans SCREEN_CHAPTERS)
+  const filmRef = useRef(0);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [filmIndex, setFilmIndex] = useState(0);
+  const [robotHint, setRobotHint] = useState(false);
   const lastSwipeRef = useRef(0);
+
+  const FILM_VOLUME = 0.28;
+  const FILM_VOLUME_UNDER_VOICE = 0.08;
+
+  // Changement de film dans le carrousel : glissement + le bonhomme annonce le film
+  const changeFilm = useCallback((index) => {
+    const next = Math.max(0, Math.min(FILMS.length - 1, index));
+    if (next === filmRef.current) return;
+    filmRef.current = next;
+    setFilmIndex(next);
+    sceneRef.current?.setFilm(next);
+    wellAudio.playTransition(next + 2);
+    if (wellAudio.enabled) wellVoice.sayAfter([FILMS[next].title, FILMS[next].subtitle], 900);
+  }, []);
 
   // Entrée dans le puits, avec ou sans le son (choix de l'écran d'entrée)
   const enter = (withSound) => {
@@ -63,6 +83,10 @@ export default function Home3D({ fallback }) {
     setSoundOn(withSound);
     if (withSound) wellAudio.playEntry();
     sceneRef.current?.playIntro();
+    sceneRef.current?.setFilmAudio(withSound, FILM_VOLUME);
+    // Invitation à parler au robot quelques secondes après l'entrée
+    setTimeout(() => setRobotHint(true), 5000);
+    setTimeout(() => setRobotHint(false), 14000);
   };
 
   const toggleSound = () => {
@@ -71,6 +95,7 @@ export default function Home3D({ fallback }) {
     wellAudio.setEnabled(next);
     setSoundOn(next);
     if (!next) wellVoice.stop();
+    sceneRef.current?.setFilmAudio(next, FILM_VOLUME);
   };
 
   // Action d'une rubrique, une fois l'écran projeté
@@ -86,6 +111,8 @@ export default function Home3D({ fallback }) {
         setTimeout(() => scene?.release(), 350);
       } else if (target.type === "videos") {
         setFilmsOpen(true);
+      } else if (target.type === "film") {
+        setVideo(target);
       } else if (target.type === "contact") {
         setContactOpen(true);
       }
@@ -104,10 +131,26 @@ export default function Home3D({ fallback }) {
     setFilmsOpen(false);
     sceneRef.current?.release();
   };
+  const closeVideo = () => {
+    setVideo(null);
+    sceneRef.current?.release();
+  };
+
   const closeContact = () => {
     setContactOpen(false);
     sceneRef.current?.release();
   };
+
+  // Version 3D affichée : masque l'assistant classique (le robot le remplace)
+  useEffect(() => {
+    if (useFallback) return undefined;
+    document.body.classList.add("well-active");
+    return () => document.body.classList.remove("well-active");
+  }, [useFallback]);
+
+  useEffect(() => {
+    sceneRef.current?.setRobotActive(chatOpen);
+  }, [chatOpen]);
 
   // Fait défiler jusqu'au début d'un chapitre
   const goToChapter = (chapter) => {
@@ -147,7 +190,10 @@ export default function Home3D({ fallback }) {
     }
 
     wellVoice.init();
-    wellVoice.onTalk = (talking) => sceneRef.current?.setTalking(talking);
+    wellVoice.onTalk = (talking) => {
+      sceneRef.current?.setTalking(talking);
+      sceneRef.current?.setFilmAudio(wellAudio.enabled, talking ? FILM_VOLUME_UNDER_VOICE : FILM_VOLUME);
+    };
 
     let frame = 0;
     let disposed = false;
@@ -169,6 +215,12 @@ export default function Home3D({ fallback }) {
             wellAudio.playLaunch();
           },
           onFailure: (reason) => setFailure(reason),
+          films: FILMS,
+          onRobot: () => {
+            setRobotHint(false);
+            setChatOpen((open) => !open);
+          },
+          onFilmPick: (index) => changeFilm(index),
         });
         setReady(true);
       })
@@ -203,6 +255,7 @@ export default function Home3D({ fallback }) {
         }
       });
       scene?.setFeature(feature, featureMix);
+      activeRef.current = featureMix > 0.35 ? active : -1;
 
       // Nouvelle rubrique à l'écran : son de transition + glissement par le bonhomme
       if (active >= 0 && active !== lastScreenRef.current && featureMix > 0.35) {
@@ -211,11 +264,13 @@ export default function Home3D({ fallback }) {
           wellAudio.playTransition(active);
           scene?.swipe();
           // Le bonhomme lit la description une fois le son de transition terminé
-          if (wellAudio.enabled) wellVoice.sayAfter(SCREEN_CHAPTERS[active].text, 1500);
+          if (wellAudio.enabled) wellVoice.sayAfter([SCREEN_CHAPTERS[active].title, SCREEN_CHAPTERS[active].text], 1500);
           else wellVoice.stop();
           lastSwipeRef.current = now;
+          // (mis à jour seulement si la transition a été jouée : sinon elle est
+          // rejouée dès la fin du délai, et la dernière rubrique atteinte est annoncée)
+          lastScreenRef.current = active;
         }
-        lastScreenRef.current = active;
       } else if (active < 0 && featureMix === 0) {
         if (lastScreenRef.current !== -1) wellVoice.stop();
         lastScreenRef.current = -1;
@@ -244,6 +299,24 @@ export default function Home3D({ fallback }) {
     };
     frame = requestAnimationFrame(tick);
 
+    // Carrousel des films : flèches du clavier, défilement horizontal (pavé tactile)
+    const isFilms = () => SCREEN_CHAPTERS[activeRef.current]?.screen === "videos";
+    const onKey = (event) => {
+      if (!isFilms()) return;
+      if (event.key === "ArrowRight") changeFilm(filmRef.current + 1);
+      if (event.key === "ArrowLeft") changeFilm(filmRef.current - 1);
+    };
+    let lastWheel = 0;
+    const onWheel = (event) => {
+      if (!isFilms() || Math.abs(event.deltaX) < 25 || Math.abs(event.deltaX) < Math.abs(event.deltaY)) return;
+      const now = performance.now();
+      if (now - lastWheel < 600) return;
+      lastWheel = now;
+      changeFilm(filmRef.current + (event.deltaX > 0 ? 1 : -1));
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("wheel", onWheel, { passive: true });
+
     const moveCursor = (event) => {
       if (cursorRef.current) cursorRef.current.style.transform = `translate3d(${event.clientX + 18}px, ${event.clientY + 18}px, 0)`;
     };
@@ -253,13 +326,15 @@ export default function Home3D({ fallback }) {
       disposed = true;
       cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", moveCursor);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("wheel", onWheel);
       sceneRef.current?.dispose();
       sceneRef.current = null;
       wellAudio.setEnabled(false);
       wellVoice.stop();
       wellVoice.onTalk = null;
     };
-  }, [runTarget]);
+  }, [runTarget, changeFilm]);
 
   if (useFallback) return fallback;
 
@@ -328,6 +403,19 @@ export default function Home3D({ fallback }) {
                 <button type="button" className="well-link" onClick={() => openScreen(chapter.screen)}>
                   {chapter.action}
                 </button>
+                {chapter.screen === "videos" && (
+                  <span className="well-films-nav" role="group" aria-label="Choisir un film">
+                    <button type="button" onClick={() => changeFilm(filmIndex - 1)} disabled={filmIndex === 0} aria-label="Film précédent">
+                      ←
+                    </button>
+                    <span>
+                      {String(filmIndex + 1).padStart(2, "0")} / {String(FILMS.length).padStart(2, "0")} · {FILMS[filmIndex].title}
+                    </span>
+                    <button type="button" onClick={() => changeFilm(filmIndex + 1)} disabled={filmIndex === FILMS.length - 1} aria-label="Film suivant">
+                      →
+                    </button>
+                  </span>
+                )}
                 {chapter.download && (
                   <a href="/CV-Cyriac-Dupouey.pdf" download="CV-Cyriac-Dupouey.pdf" className="well-link well-link-quiet">
                     Télécharger
@@ -364,28 +452,22 @@ export default function Home3D({ fallback }) {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
           >
-            <span className="well-kicker">Cyriac Dupouey présente</span>
-            <p className="well-gate-title">Le Puits</p>
-            <p className="well-gate-text">Choisissez votre version du portfolio.</p>
-            <div className="well-gate-choices">
-              <div className="well-gate-choice">
-                <span className="well-gate-label">Portfolio 3D</span>
-                <div className="well-gate-actions">
-                  <button type="button" onClick={() => enter(true)}>
-                    Entrer avec le son
-                  </button>
-                  <button type="button" className="is-quiet" onClick={() => enter(false)}>
-                    Entrer sans le son
-                  </button>
-                </div>
-              </div>
-              <div className="well-gate-choice">
-                <span className="well-gate-label">Portfolio classique</span>
-                <div className="well-gate-actions">
-                  <a href="/classique">Version classique →</a>
-                </div>
-              </div>
-            </div>
+            <span className="well-kicker">Portfolio · Cyriac Dupouey</span>
+            <p className="well-gate-title" translate="no">Cyriac Dupouey</p>
+            <p className="well-gate-text">Élève ingénieur IA · Machine Learning &amp; LLM · Stage de fin d'études dès février 2027</p>
+            <a href="/classique" className="well-gate-main">
+              Voir le portfolio <span aria-hidden="true">→</span>
+            </a>
+            <p className="well-gate-alt">
+              ou essayer la version 3D, expérimentale :{" "}
+              <button type="button" onClick={() => enter(true)}>
+                avec le son
+              </button>{" "}
+              ·{" "}
+              <button type="button" onClick={() => enter(false)}>
+                sans le son
+              </button>
+            </p>
           </m.div>
         )}
       </AnimatePresence>
@@ -511,7 +593,7 @@ export default function Home3D({ fallback }) {
           <Modal
             className="well-video"
             label={video.title}
-            onClose={() => setVideo(null)}
+            onClose={closeVideo}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -520,7 +602,7 @@ export default function Home3D({ fallback }) {
             <div className="well-video-frame">
               <div className="well-video-head">
                 <span>{video.title}</span>
-                <button type="button" onClick={() => setVideo(null)} aria-label="Fermer la vidéo">
+                <button type="button" onClick={closeVideo} aria-label="Fermer la vidéo">
                   <X size={20} />
                 </button>
               </div>
@@ -534,6 +616,14 @@ export default function Home3D({ fallback }) {
           </Modal>
         )}
       </AnimatePresence>
+
+      {/* Invitation à parler au robot (coin bas droit) */}
+      <div className={`well-robot-hint ${robotHint && !chatOpen ? "is-visible" : ""}`} aria-hidden="true">
+        Une question ? Cliquez sur le robot.
+      </div>
+
+      {/* Chatbot du portfolio, ouvert par le robot */}
+      <PortfolioAssistant bubble={false} open={chatOpen} onClose={() => setChatOpen(false)} variant="well" />
 
       {/* Hauteur de défilement : la descente */}
       <div className="well-scroll" aria-hidden="true" />

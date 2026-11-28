@@ -28,8 +28,23 @@ function TexteRiche({ texte }) {
   });
 }
 
-export default function PortfolioAssistant() {
-  const [ouvert, setOuvert] = useState(false);
+/*
+ * bubble  : affiche la bulle d'ouverture (version classique)
+ * open / onClose : ouverture pilotée de l'extérieur (robot de la version 3D)
+ * variant : classe CSS supplémentaire (pa-global, pa-well…)
+ */
+export default function PortfolioAssistant({ bubble = true, open, onClose, variant = "" } = {}) {
+  const [ouvertInterne, setOuvertInterne] = useState(false);
+  const pilote = open !== undefined;
+  const ouvert = pilote ? open : ouvertInterne;
+  const setOuvert = (valeur) => {
+    if (pilote) {
+      if (!valeur) onClose?.();
+    } else {
+      setOuvertInterne(valeur);
+    }
+  };
+  const extra = variant ? ` pa-${variant}` : "";
   const [messages, setMessages] = useState([]); // [{ role: "user" | "assistant", content }]
   const [saisie, setSaisie] = useState("");
   const [enCours, setEnCours] = useState(false);
@@ -78,8 +93,9 @@ export default function PortfolioAssistant() {
   }
 
   if (!ouvert) {
+    if (!bubble) return null;
     return (
-      <button type="button" className="pa-bulle" onClick={() => setOuvert(true)} aria-label="Ouvrir l'assistant de Cyriac">
+      <button type="button" className={`pa-bulle${extra}`} onClick={() => setOuvert(true)} aria-label="Ouvrir l'assistant de Cyriac">
         <MessageCircle size={20} />
         <span>Une question ?</span>
       </button>
@@ -87,7 +103,7 @@ export default function PortfolioAssistant() {
   }
 
   return (
-    <section className="pa-panneau" role="dialog" aria-label="Assistant de Cyriac">
+    <section className={`pa-panneau${extra}`} role="dialog" aria-label="Assistant de Cyriac">
       <header className="pa-entete">
         <div>
           <span className="pa-label">ASSISTANT IA</span>

@@ -643,8 +643,8 @@ export function AppRoutes() {
           </Routes>
         </Suspense>
 
-        {/* Assistant IA, présent sur toutes les pages */}
-        <PortfolioAssistant />
+        {/* Assistant IA, présent sur toutes les pages (remplacé par le robot dans la version 3D) */}
+        <PortfolioAssistant variant="global" />
 
         {/* Statistiques de visite anonymes (Vercel Web Analytics : sans cookies) */}
         <Analytics />

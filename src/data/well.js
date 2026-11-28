@@ -20,9 +20,15 @@ export const SCREENS = [
   { key: "contact", type: "image", src: "/well/contact.jpg", label: "Me contacter", color: "#8fb3ff", target: { type: "contact" } },
 ];
 
+/*
+ * Films du carrousel « Mes vidéos » (dans l'ordre, de gauche à droite).
+ * poster : image affichée sur l'écran ; clip : extrait vidéo avec le son
+ * (fichier local, ex. "/well/films/cancun.webm") joué au centre du carrousel.
+ * Un clic sur le film du centre ouvre le film complet (YouTube).
+ */
 export const FILMS = [
-  { youtubeId: "Wjgg3IM3MlQ", title: "Cancun", subtitle: "Film de voyage · pendant la coupe du monde" },
-  { youtubeId: "so7wb61BT94", title: "New York", subtitle: "Montage créatif · la vie rapide de New York" },
+  { youtubeId: "Wjgg3IM3MlQ", title: "Cancun", subtitle: "Film de voyage, pendant la coupe du monde.", poster: "/well/films/cancun.jpg", clip: null },
+  { youtubeId: "so7wb61BT94", title: "New York", subtitle: "Montage créatif sur la vie rapide de New York.", poster: "/well/films/newyork.jpg", clip: null },
 ];
 
 /*

@@ -12,6 +12,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { Presenter } from "./Presenter.js";
+import { Robot } from "./Robot.js";
 
 const BG = "#07060a";
 const PANEL_ASPECT = 1.6;
@@ -168,7 +169,7 @@ export class WellScene {
    * @param {Function} options.onLaunched (source) => void, après l'animation de clic
    * @param {boolean} options.mobile
    */
-  constructor(canvas, { sources, onHover, onLaunched, onLaunchStart, onFailure, mobile = false, options = {} }) {
+  constructor(canvas, { sources, films = [], onHover, onLaunched, onLaunchStart, onRobot, onFilmPick, onFailure, mobile = false, options = {} }) {
     this.canvas = canvas;
     this.sources = sources;
     this.onHover = onHover;
@@ -176,6 +177,15 @@ export class WellScene {
     this.launch = null; // animation de projection en cours
     this.onLaunchStart = onLaunchStart; // (source) => void : début de la projection (son)
     this.intro = 1; // plongée d'entrée dans le tube (0 → 1), 1 = terminée
+    this.films = films; // carrousel de la rubrique « Mes vidéos »
+    this.filmIndex = 0;
+    this.filmPos = 0;
+    this.filmSound = false;
+    this.filmVolume = 0.28;
+    this.carouselOn = false;
+    this.onRobot = onRobot; // () => void : clic sur le robot (chatbot)
+    this.onFilmPick = onFilmPick; // (index) => void : clic sur un film voisin
+    this.robotActive = false;
     this.hoveredMesh = null;
     this.onFailure = onFailure; // (raison) => void : rendu 3D interrompu
     this.stats = { fps: 0, frames: 0, lost: 0, error: "", gpu: "" };
@@ -207,7 +217,10 @@ export class WellScene {
     this.initFloor();
     this.initDust();
     this.initShowcase();
+    this.initLights();
     this.initPresenter();
+    this.initRobot();
+    this.initCarousel();
     this.initEvents();
 
     this.clock = new THREE.Clock();
@@ -425,17 +438,77 @@ export class WellScene {
     g.rotation.y = 0.42;
     g.scale.setScalar(0.93);
     this.camera.add(g);
+  }
 
-    // Éclairage du personnage, attaché à la caméra (suit la descente)
+  // Éclairage du bonhomme et du robot, attaché à la caméra (suit la descente)
+  initLights() {
+    const target = new THREE.Object3D();
+    target.position.set(0, -0.6, -4.4);
+    this.camera.add(target);
     this.camera.add(new THREE.HemisphereLight("#ffe6cc", "#1d3d99", 1.6));
     const key = new THREE.DirectionalLight("#fff4e8", 2.6);
     key.position.set(-1.6, 2.2, 1.8);
-    key.target = g;
+    key.target = target;
     this.camera.add(key);
     const rim = new THREE.DirectionalLight("#4f86ff", 3.2);
     rim.position.set(-4.5, 0.6, -7);
-    rim.target = g;
+    rim.target = target;
     this.camera.add(rim);
+  }
+
+  // Robot assistant (chatbot) dans le coin bas droit
+  initRobot() {
+    this.robot = new Robot();
+    this.robot.group.scale.setScalar(this.mobile ? 0.8 : 0.95);
+    this.camera.add(this.robot.group);
+    this.robotSource = { key: "robot", label: "Assistant IA" };
+  }
+
+  // Carrousel des films : écrans côte à côte, celui du centre joue avec le son
+  initCarousel() {
+    this.carousel = new THREE.Group();
+    this.camera.add(this.carousel);
+    this.filmItems = [];
+    this.filmVideos = [];
+    const loader = new THREE.TextureLoader();
+    const geometry = new THREE.PlaneGeometry(PANEL_ASPECT, 1);
+    this.films.forEach((film, i) => {
+      const key = `film-${i}`;
+      let texture;
+      let video = null;
+      if (film.clip) {
+        video = document.createElement("video");
+        Object.assign(video, { src: film.clip, loop: true, playsInline: true, preload: "auto", crossOrigin: "anonymous", muted: true });
+        video.addEventListener("loadedmetadata", () => this.fitTexture(key, video.videoWidth, video.videoHeight));
+        texture = new THREE.VideoTexture(video);
+      } else {
+        texture = loader.load(film.poster, (t) => this.fitTexture(key, t.image.width, t.image.height));
+      }
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.minFilter = THREE.LinearFilter;
+      texture.generateMipmaps = false;
+      this.textures.set(key, { texture, scale: new THREE.Vector2(1, 1), offset: new THREE.Vector2(0, 0) });
+      this.filmVideos.push(video);
+
+      const entry = this.textures.get(key);
+      const material = panelMaterial(texture, this.fogColor);
+      material.uniforms.uUvScale.value = entry.scale;
+      material.uniforms.uUvOffset.value = entry.offset;
+      material.uniforms.uBorder.value.set("#7fd6ff");
+      material.uniforms.uBorderMix.value = 1;
+      material.uniforms.uFogFar.value = 999;
+      const item = new THREE.Mesh(geometry, material);
+      item.renderOrder = 9;
+      item.visible = false;
+      item.userData = {
+        flat: true,
+        filmIndex: i,
+        hover: 0,
+        source: { key, label: film.title, color: "#7fd6ff", target: { type: "film", ...film } },
+      };
+      this.carousel.add(item);
+      this.filmItems.push(item);
+    });
   }
 
   initEvents() {
@@ -453,7 +526,11 @@ export class WellScene {
     };
     this.handleLeave = () => this.pointer.set(9, 9);
     this.handleClick = () => {
-      if (this.hovered && !this.launch) this.startLaunch(this.hovered, this.hoveredMesh);
+      if (!this.hovered || this.launch) return;
+      const target = this.hoveredMesh;
+      if (this.robot && target === this.robot.hitbox) this.onRobot?.();
+      else if (target?.userData.flat && target.userData.filmIndex !== this.filmIndex) this.onFilmPick?.(target.userData.filmIndex);
+      else this.startLaunch(this.hovered, target);
     };
     window.addEventListener("resize", this.handleResize);
     this.canvas.addEventListener("pointermove", this.handleMove);
@@ -483,6 +560,37 @@ export class WellScene {
       this.feature = key;
     }
     this.featureMix = key ? mix : 0;
+  }
+
+  // Film affiché au centre du carrousel
+  setFilm(index) {
+    this.filmIndex = clamp(index, 0, Math.max(0, this.films.length - 1));
+    this.applyFilmAudio();
+  }
+
+  // Son des extraits : activé ou non, volume (baissé quand le bonhomme parle)
+  setFilmAudio(enabled, volume) {
+    this.filmSound = enabled;
+    this.filmVolume = volume;
+    this.applyFilmAudio();
+  }
+
+  applyFilmAudio() {
+    this.filmVideos.forEach((video, i) => {
+      if (!video) return;
+      const current = i === this.filmIndex && this.carouselOn;
+      if (current) {
+        video.muted = !this.filmSound;
+        video.volume = this.filmVolume;
+        if (video.paused) video.play().catch(() => { video.muted = true; video.play().catch(() => {}); });
+      } else if (!video.paused) {
+        video.pause();
+      }
+    });
+  }
+
+  setRobotActive(on) {
+    this.robotActive = on;
   }
 
   // Le bonhomme parle (bouche, gestes) pendant la lecture de la description
@@ -520,7 +628,12 @@ export class WellScene {
     let quaternion;
     let scale;
     let opacity = 1;
-    if (mesh && mesh !== sc) {
+    if (mesh && mesh.userData.flat) {
+      position = this.camera.worldToLocal(mesh.getWorldPosition(new THREE.Vector3()));
+      const itemQ = mesh.getWorldQuaternion(new THREE.Quaternion());
+      quaternion = this.camera.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(itemQ);
+      scale = mesh.scale.x;
+    } else if (mesh && mesh !== sc) {
       // Depuis un écran du mur : on part de sa position exacte, vue de la caméra
       position = mesh.localToWorld(new THREE.Vector3(0, 0, -this.radius));
       this.camera.worldToLocal(position);
@@ -668,6 +781,40 @@ export class WellScene {
     sc.scale.setScalar(size * (0.86 + 0.14 * mix));
     sc.position.set(this.mobile ? 0 : 1.45, this.mobile ? 0.55 : 0.32, lerp(-7.5, -4.6, mix));
     sc.rotation.set(0, (1 - mix) * -0.35 + this.mouse.x * 0.05, 0);
+
+    // « Mes vidéos » : le carrousel remplace l'écran mis en avant
+    const films = this.feature === "videos" && this.filmItems.length > 0;
+    if (films) sc.visible = false;
+    const carouselMix = films ? mix : 0;
+    const on = carouselMix > 0.05;
+    if (on !== this.carouselOn) {
+      this.carouselOn = on;
+      this.applyFilmAudio();
+    }
+    this.filmPos += (this.filmIndex - this.filmPos) * (1 - Math.pow(0.002, dt));
+    const base = { x: this.mobile ? 0 : 1.45, y: this.mobile ? 0.55 : 0.32 };
+    this.filmItems.forEach((item, i) => {
+      const d = i - this.filmPos;
+      const ad = Math.abs(d);
+      const opacity = carouselMix * clamp(1 - ad * 0.55, 0, 1);
+      item.visible = opacity > 0.01;
+      if (!item.visible) return;
+      item.scale.setScalar(size * (0.86 + 0.14 * carouselMix) * (1 - Math.min(ad, 1) * 0.28));
+      item.position.set(base.x + d * size * 1.45, base.y, lerp(-7.5, -4.6, carouselMix) - Math.min(ad, 1.5) * 1.3);
+      item.rotation.set(0, -clamp(d, -1, 1) * 0.62, 0);
+      const u = item.material.uniforms;
+      u.uOpacity.value = opacity;
+      u.uHover.value = (ad < 0.5 ? 0.8 : 0.55) + item.userData.hover * 0.3;
+    });
+    }
+
+    if (this.robot) {
+      // Coin bas droit, quelle que soit la taille de la fenêtre
+      const depth = 4.2;
+      const halfH = depth * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+      const halfW = halfH * this.camera.aspect;
+      this.robot.group.position.set(halfW - (this.mobile ? 0.4 : 0.55), -halfH + (this.mobile ? 0.25 : 0.32), -depth);
+      this.robot.update(dt, { hover: this.hoveredMesh === this.robot.hitbox, active: this.robotActive, look: this.pointer.x <= 1 ? this.pointer : { x: 0, y: 0 } });
     }
 
     if (this.presenter) {
@@ -691,11 +838,17 @@ export class WellScene {
     let hit = null;
     if (this.options.hover && Math.abs(this.pointer.x) <= 1 && !this.launch) {
       this.raycaster.setFromCamera(this.pointer, this.camera);
-      const candidates = this.showcase.visible && this.featureMix > 0.6 ? [this.showcase, ...this.panels] : this.panels;
-      const hits = this.raycaster.intersectObjects(candidates, false);
-      hit = hits.find((h) => h.object === this.showcase || h.distance < 26)?.object ?? null;
+      const front = [];
+      if (this.robot) front.push(this.robot.hitbox);
+      if (this.carouselOn && this.featureMix > 0.6) front.push(...this.filmItems.filter((m) => m.visible));
+      else if (this.showcase.visible && this.featureMix > 0.6) front.push(this.showcase);
+      // Robot, films et écran mis en avant passent devant les écrans du mur
+      hit = this.raycaster.intersectObjects(front, false)[0]?.object ?? null;
+      if (!hit) hit = this.raycaster.intersectObjects(this.panels, false).find((h) => h.distance < 26)?.object ?? null;
     }
-    const source = hit === this.showcase ? this.sources.find((s) => s.key === this.feature) : hit?.userData.source ?? null;
+    let source = hit?.userData.source ?? null;
+    if (hit === this.showcase) source = this.sources.find((s) => s.key === this.feature);
+    else if (this.robot && hit === this.robot.hitbox) source = this.robotSource;
     this.hoveredMesh = hit;
     if (source !== this.hovered) {
       this.hovered = source;
@@ -711,6 +864,7 @@ export class WellScene {
       }
     }
     this.showcase.userData.hover = (this.showcase.userData.hover ?? 0) + ((hit === this.showcase ? 1 : 0) - (this.showcase.userData.hover ?? 0)) * k;
+    for (const item of this.filmItems) item.userData.hover += ((item === hit ? 1 : 0) - item.userData.hover) * k;
   }
 
   dispose() {
@@ -733,6 +887,13 @@ export class WellScene {
     });
     for (const { texture } of this.textures.values()) texture.dispose();
     this.presenter?.dispose();
+    this.robot?.dispose();
+    for (const video of this.filmVideos) {
+      if (!video) continue;
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    }
     this.composer?.dispose();
     this.renderer.dispose();
   }
