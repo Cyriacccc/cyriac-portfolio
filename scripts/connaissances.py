@@ -55,10 +55,11 @@ class TexteVisible(HTMLParser):
 
 def pages_du_portfolio():
     parties = []
-    for chemin in [RACINE / "dist" / "index.html", *sorted((RACINE / "dist" / "projects").glob("*.html"))]:
+    # La page d'accueil (/) est la version 3D ; tout le contenu est sur /classique
+    for chemin in [RACINE / "dist" / "classique.html", *sorted((RACINE / "dist" / "projects").glob("*.html"))]:
         lecteur = TexteVisible()
         lecteur.feed(chemin.read_text(encoding="utf-8"))
-        nom = "Accueil" if chemin.name == "index.html" else f"Page projet « {chemin.stem} »"
+        nom = "Portfolio (version classique)" if chemin.name == "classique.html" else f"Page projet « {chemin.stem} »"
         parties.append(f"### {nom}\n{lecteur.texte()}")
     return "\n\n".join(parties)
 
