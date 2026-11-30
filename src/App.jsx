@@ -22,7 +22,7 @@ import VideoGallery from "./components/VideoGallery";
 import CursorGlow from "./components/CursorGlow";
 import Navbar from "./components/Navbar";
 import HeroVideo from "./components/HeroVideo";
-import { VideoAssistantVisual, DisputeAgentVisual } from "./components/ProjectVisuals";
+import { VideoAssistantVisual, DisputeAgentVisual, AssistantVisual, AgentVisual } from "./components/ProjectVisuals";
 import { GithubIcon, LinkedinIcon } from "./components/BrandIcons";
 import PortfolioAssistant from "./components/PortfolioAssistant";
 import { Analytics } from "@vercel/analytics/react";
@@ -420,6 +420,117 @@ function HomePage() {
                 Découvrir le projet
                 <ArrowUpRight size={18} />
               </Link>
+            </div>
+          </div>
+        </m.article>
+
+        {/* Assistant IA — projet personnel */}
+        <m.article
+          className="featured-project"
+          id="ai-projects"
+          initial={{ opacity: 0, y: 60, scale: 0.97 }}
+          whileInView={{ opacity: 1, y: 0, scale: 1 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <div className="project-visual">
+            <div className="visual-overlay" />
+
+            <div className="visual-label">
+              <span className="status-dot" />
+              LLM / ASSISTANT CONVERSATIONNEL
+            </div>
+
+            <div className="visual-center visual-center-anim">
+              <AssistantVisual />
+              <span className="visual-caption">ASSISTANT IA INTÉGRÉ</span>
+            </div>
+
+            <span className="visual-number">PROJET 003</span>
+          </div>
+
+          <div className="project-information">
+            <div className="project-meta">
+              <span>PROJET PERSONNEL</span>
+              <span>2026</span>
+            </div>
+
+            <h3>Assistant IA</h3>
+
+            <p>
+              Création d'un assistant IA intégré à des sites web et à des
+              applications. Sur ce portfolio, il répond aux questions des
+              visiteurs à partir du site, du CV, de LinkedIn et de GitHub,
+              grâce à l'API Claude d'Anthropic et à une fonction serverless
+              hébergée sur Vercel.
+            </p>
+
+            <div className="tech-stack">
+              <span>Python</span>
+              <span>API Claude</span>
+              <span>LLM</span>
+              <span>Vercel</span>
+              <span>React</span>
+            </div>
+
+            <div className="hero-actions">
+              <button
+                type="button"
+                className="project-link"
+                onClick={() => window.dispatchEvent(new Event("portfolio-assistant:open"))}
+              >
+                Essayer l'assistant
+                <ArrowUpRight size={18} />
+              </button>
+            </div>
+          </div>
+        </m.article>
+
+        {/* Agent IA de rangement — projet personnel */}
+        <m.article
+          className="featured-project"
+          initial={{ opacity: 0, y: 60, scale: 0.97 }}
+          whileInView={{ opacity: 1, y: 0, scale: 1 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <div className="project-visual">
+            <div className="visual-overlay" />
+
+            <div className="visual-label">
+              <span className="status-dot" />
+              LLM / AGENT AUTONOME
+            </div>
+
+            <div className="visual-center visual-center-anim">
+              <AgentVisual />
+              <span className="visual-caption">RANGEMENT AUTOMATIQUE DES DOCUMENTS</span>
+            </div>
+
+            <span className="visual-number">PROJET 004</span>
+          </div>
+
+          <div className="project-information">
+            <div className="project-meta">
+              <span>PROJET PERSONNEL</span>
+              <span>2026</span>
+            </div>
+
+            <h3>Agent IA de rangement</h3>
+
+            <p>
+              Un agent IA qui gère et organise les documents d'un ordinateur.
+              Il explore un dossier, crée les sous-dossiers utiles et y range
+              les fichiers grâce à ses outils (lister, créer un dossier,
+              déplacer), en demandant une confirmation avant chaque
+              déplacement et sans jamais rien supprimer.
+            </p>
+
+            <div className="tech-stack">
+              <span>Python</span>
+              <span>SDK Anthropic</span>
+              <span>Agents IA</span>
+              <span>Tool use</span>
             </div>
           </div>
         </m.article>

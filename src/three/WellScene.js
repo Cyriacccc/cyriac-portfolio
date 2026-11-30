@@ -169,7 +169,7 @@ export class WellScene {
    * @param {Function} options.onLaunched (source) => void, après l'animation de clic
    * @param {boolean} options.mobile
    */
-  constructor(canvas, { sources, films = [], onHover, onPanelHover, onLaunched, onLaunchStart, onRobot, onFilmPick, onFailure, mobile = false, options = {} }) {
+  constructor(canvas, { sources, carousels = {}, onHover, onPanelHover, onLaunched, onLaunchStart, onRobot, onCarouselPick, onFailure, mobile = false, options = {} }) {
     this.canvas = canvas;
     this.sources = sources;
     this.onHover = onHover;
@@ -177,14 +177,11 @@ export class WellScene {
     this.launch = null; // animation de projection en cours
     this.onLaunchStart = onLaunchStart; // (source) => void : début de la projection (son)
     this.intro = 1; // plongée d'entrée dans le tube (0 → 1), 1 = terminée
-    this.films = films; // carrousel de la rubrique « Mes vidéos »
-    this.filmIndex = 0;
-    this.filmPos = 0;
+    this.carouselData = carousels; // rubrique → écrans présentés en carrousel
     this.filmSound = false;
     this.filmVolume = 0.28;
-    this.carouselOn = false;
     this.onRobot = onRobot; // () => void : clic sur le robot (chatbot)
-    this.onFilmPick = onFilmPick; // (index) => void : clic sur un film voisin
+    this.onCarouselPick = onCarouselPick; // (rubrique, index) => void : clic sur un écran voisin
     this.robotActive = false;
     this.onPanelHover = onPanelHover; // (écran) => void : nouvel écran survolé (petit son)
     this.lastPanel = null;
@@ -490,53 +487,62 @@ export class WellScene {
     this.robotSource = { key: "robot", label: "Assistant IA" };
   }
 
-  // Carrousel des films : écrans côte à côte, celui du centre joue avec le son
+  // Carrousels (« Projets IA perso », « Mes vidéos ») : écrans côte à côte.
+  // Films : seul celui du centre joue, avec le son ; animations : toutes jouent.
   initCarousel() {
-    this.carousel = new THREE.Group();
-    this.camera.add(this.carousel);
-    this.filmItems = [];
-    this.filmVideos = [];
+    this.carousels = new Map();
+    this.carouselMeshes = [];
     const loader = new THREE.TextureLoader();
     const geometry = new THREE.PlaneGeometry(PANEL_ASPECT, 1);
-    this.films.forEach((film, i) => {
-      const key = `film-${i}`;
-      let texture;
-      let video = null;
-      if (film.clip) {
-        video = document.createElement("video");
-        // Extrait chargé seulement en arrivant sur « Mes vidéos » : il ne prend pas
-        // de connexion aux vidéos des écrans pendant le chargement du puits
-        Object.assign(video, { src: film.clip, loop: true, playsInline: true, preload: "none", crossOrigin: "anonymous", muted: true });
-        video.addEventListener("loadedmetadata", () => this.fitTexture(key, video.videoWidth, video.videoHeight));
-        texture = new THREE.VideoTexture(video);
-      } else {
-        texture = loader.load(film.poster, (t) => this.fitTexture(key, t.image.width, t.image.height));
-      }
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.minFilter = THREE.LinearFilter;
-      texture.generateMipmaps = false;
-      this.textures.set(key, { texture, scale: new THREE.Vector2(1, 1), offset: new THREE.Vector2(0, 0) });
-      this.filmVideos.push(video);
+    for (const [name, list] of Object.entries(this.carouselData)) {
+      const group = new THREE.Group();
+      this.camera.add(group);
+      const carousel = { name, group, meshes: [], videos: [], index: 0, pos: 0, on: false, sound: list.some((item) => item.youtubeId) };
+      list.forEach((item, i) => {
+        const key = `${name}-${i}`;
+        let texture;
+        let video = null;
+        if (item.clip) {
+          video = document.createElement("video");
+          // Chargé seulement en arrivant sur la rubrique : ne prend pas de
+          // connexion aux vidéos des écrans pendant le chargement du puits
+          Object.assign(video, { src: item.clip, loop: true, playsInline: true, preload: "none", crossOrigin: "anonymous", muted: true });
+          video.setAttribute("muted", "");
+          video.addEventListener("loadedmetadata", () => this.fitTexture(key, video.videoWidth, video.videoHeight));
+          texture = new THREE.VideoTexture(video);
+        } else {
+          texture = loader.load(item.poster, (t) => this.fitTexture(key, t.image.width, t.image.height));
+        }
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.minFilter = THREE.LinearFilter;
+        texture.generateMipmaps = false;
+        this.textures.set(key, { texture, scale: new THREE.Vector2(1, 1), offset: new THREE.Vector2(0, 0) });
+        carousel.videos.push(video);
 
-      const entry = this.textures.get(key);
-      const material = panelMaterial(texture, this.fogColor);
-      material.uniforms.uUvScale.value = entry.scale;
-      material.uniforms.uUvOffset.value = entry.offset;
-      material.uniforms.uBorder.value.set("#7fd6ff");
-      material.uniforms.uBorderMix.value = 1;
-      material.uniforms.uFogFar.value = 999;
-      const item = new THREE.Mesh(geometry, material);
-      item.renderOrder = 9;
-      item.visible = false;
-      item.userData = {
-        flat: true,
-        filmIndex: i,
-        hover: 0,
-        source: { key, label: film.title, color: "#7fd6ff", target: { type: "film", ...film } },
-      };
-      this.carousel.add(item);
-      this.filmItems.push(item);
-    });
+        const color = item.color ?? "#7fd6ff";
+        const entry = this.textures.get(key);
+        const material = panelMaterial(texture, this.fogColor);
+        material.uniforms.uUvScale.value = entry.scale;
+        material.uniforms.uUvOffset.value = entry.offset;
+        material.uniforms.uBorder.value.set(color);
+        material.uniforms.uBorderMix.value = 1;
+        material.uniforms.uFogFar.value = 999;
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.renderOrder = 9;
+        mesh.visible = false;
+        mesh.userData = {
+          flat: true,
+          carousel: name,
+          itemIndex: i,
+          hover: 0,
+          source: { key, label: item.title, color, target: item.target ?? { type: "film", ...item } },
+        };
+        group.add(mesh);
+        carousel.meshes.push(mesh);
+        this.carouselMeshes.push(mesh);
+      });
+      this.carousels.set(name, carousel);
+    }
   }
 
   initEvents() {
@@ -557,7 +563,8 @@ export class WellScene {
       if (!this.hovered || this.launch) return;
       const target = this.hoveredMesh;
       if (this.robot && target === this.robot.hitbox) this.onRobot?.();
-      else if (target?.userData.flat && target.userData.filmIndex !== this.filmIndex) this.onFilmPick?.(target.userData.filmIndex);
+      else if (target?.userData.flat && target.userData.itemIndex !== this.carousels.get(target.userData.carousel)?.index)
+        this.onCarouselPick?.(target.userData.carousel, target.userData.itemIndex);
       else this.startLaunch(this.hovered, target);
     };
     window.addEventListener("resize", this.handleResize);
@@ -585,9 +592,12 @@ export class WellScene {
     if (key && key !== this.feature) {
       const entry = this.textures.get(key);
       const u = this.showcase.material.uniforms;
-      u.map.value = entry.texture;
-      u.uUvScale.value = entry.scale;
-      u.uUvOffset.value = entry.offset;
+      // (une rubrique en carrousel n'a pas forcément d'écran propre)
+      if (entry) {
+        u.map.value = entry.texture;
+        u.uUvScale.value = entry.scale;
+        u.uUvOffset.value = entry.offset;
+      }
       u.uBorder.value.set(this.sources.find((s) => s.key === key)?.color ?? "#ffffff");
       this.feature = key;
       // Le CV défile depuis le haut dès que son écran apparaît
@@ -607,31 +617,43 @@ export class WellScene {
     }
   }
 
-  // Film affiché au centre du carrousel
-  setFilm(index) {
-    this.filmIndex = clamp(index, 0, Math.max(0, this.films.length - 1));
-    this.applyFilmAudio();
+  // Écran affiché au centre d'un carrousel
+  setCarouselIndex(name, index) {
+    const carousel = this.carousels.get(name);
+    if (!carousel) return;
+    carousel.index = clamp(index, 0, Math.max(0, carousel.meshes.length - 1));
+    this.applyCarouselMedia();
   }
 
-  // Son des extraits : activé ou non, volume (baissé quand le bonhomme parle)
+  // Son des films : activé ou non, volume (baissé quand le bonhomme parle)
   setFilmAudio(enabled, volume) {
     this.filmSound = enabled;
     this.filmVolume = volume;
-    this.applyFilmAudio();
+    this.applyCarouselMedia();
   }
 
-  applyFilmAudio() {
-    this.filmVideos.forEach((video, i) => {
-      if (!video) return;
-      const current = i === this.filmIndex && this.carouselOn;
-      if (current) {
-        video.muted = !this.filmSound;
-        video.volume = this.filmVolume;
-        if (video.paused) video.play().catch(() => { video.muted = true; video.play().catch(() => {}); });
-      } else if (!video.paused) {
-        video.pause();
-      }
-    });
+  applyCarouselMedia() {
+    for (const carousel of this.carousels.values()) {
+      carousel.videos.forEach((video, i) => {
+        if (!video) return;
+        const play = carousel.on && (carousel.sound ? i === carousel.index : true);
+        if (play) {
+          video.muted = !(carousel.sound && this.filmSound);
+          if (carousel.sound) video.volume = this.filmVolume;
+          if (video.paused) video.play().catch(() => { video.muted = true; video.play().catch(() => {}); });
+        } else if (!video.paused) {
+          video.pause();
+        }
+      });
+    }
+  }
+
+  // Projection de l'écran au centre d'un carrousel (bouton du chapitre)
+  launchCarousel(name) {
+    const carousel = this.carousels.get(name);
+    if (!carousel || this.launch) return;
+    const mesh = carousel.meshes[carousel.index];
+    this.startLaunch(mesh.userData.source, mesh);
   }
 
   setRobotActive(on) {
@@ -832,30 +854,32 @@ export class WellScene {
     sc.position.set(this.mobile ? 0 : 1.45, this.mobile ? 0.55 : 0.32, lerp(-7.5, -4.6, mix));
     sc.rotation.set(0, (1 - mix) * -0.35 + this.mouse.x * 0.05, 0);
 
-    // « Mes vidéos » : le carrousel remplace l'écran mis en avant
-    const films = this.feature === "videos" && this.filmItems.length > 0;
-    if (films) sc.visible = false;
-    const carouselMix = films ? mix : 0;
-    const on = carouselMix > 0.05;
-    if (on !== this.carouselOn) {
-      this.carouselOn = on;
-      this.applyFilmAudio();
-    }
-    this.filmPos += (this.filmIndex - this.filmPos) * (1 - Math.pow(0.002, dt));
+    // Rubriques en carrousel : le carrousel remplace l'écran mis en avant
+    const active = this.carousels.get(this.feature);
+    if (active) sc.visible = false;
     const base = { x: this.mobile ? 0 : 1.45, y: this.mobile ? 0.55 : 0.32 };
-    this.filmItems.forEach((item, i) => {
-      const d = i - this.filmPos;
-      const ad = Math.abs(d);
-      const opacity = carouselMix * clamp(1 - ad * 0.55, 0, 1);
-      item.visible = opacity > 0.01;
-      if (!item.visible) return;
-      item.scale.setScalar(size * (0.86 + 0.14 * carouselMix) * (1 - Math.min(ad, 1) * 0.28));
-      item.position.set(base.x + d * size * 1.45, base.y, lerp(-7.5, -4.6, carouselMix) - Math.min(ad, 1.5) * 1.3);
-      item.rotation.set(0, -clamp(d, -1, 1) * 0.62, 0);
-      const u = item.material.uniforms;
-      u.uOpacity.value = opacity;
-      u.uHover.value = (ad < 0.5 ? 0.8 : 0.55) + item.userData.hover * 0.3;
-    });
+    for (const carousel of this.carousels.values()) {
+      const carouselMix = carousel === active ? mix : 0;
+      const on = carouselMix > 0.05;
+      if (on !== carousel.on) {
+        carousel.on = on;
+        this.applyCarouselMedia();
+      }
+      carousel.pos += (carousel.index - carousel.pos) * (1 - Math.pow(0.002, dt));
+      carousel.meshes.forEach((item, i) => {
+        const d = i - carousel.pos;
+        const ad = Math.abs(d);
+        const opacity = carouselMix * clamp(1 - ad * 0.55, 0, 1);
+        item.visible = opacity > 0.01;
+        if (!item.visible) return;
+        item.scale.setScalar(size * (0.86 + 0.14 * carouselMix) * (1 - Math.min(ad, 1) * 0.28));
+        item.position.set(base.x + d * size * 1.45, base.y, lerp(-7.5, -4.6, carouselMix) - Math.min(ad, 1.5) * 1.3);
+        item.rotation.set(0, -clamp(d, -1, 1) * 0.62, 0);
+        const u = item.material.uniforms;
+        u.uOpacity.value = opacity;
+        u.uHover.value = (ad < 0.5 ? 0.8 : 0.55) + item.userData.hover * 0.3;
+      });
+    }
     }
 
     if (this.robot) {
@@ -963,7 +987,8 @@ export class WellScene {
       this.raycaster.setFromCamera(this.pointer, this.camera);
       const front = [];
       if (this.robot) front.push(this.robot.hitbox);
-      if (this.carouselOn && this.featureMix > 0.6) front.push(...this.filmItems.filter((m) => m.visible));
+      const shown = this.carousels.get(this.feature);
+      if (shown?.on && this.featureMix > 0.6) front.push(...shown.meshes.filter((m) => m.visible));
       else if (this.showcase.visible && this.featureMix > 0.6) front.push(this.showcase);
       // Robot, films et écran mis en avant passent devant les écrans du mur
       hit = this.raycaster.intersectObjects(front, false)[0]?.object ?? null;
@@ -997,7 +1022,7 @@ export class WellScene {
       }
     }
     this.showcase.userData.hover = (this.showcase.userData.hover ?? 0) + ((hit === this.showcase ? 1 : 0) - (this.showcase.userData.hover ?? 0)) * k;
-    for (const item of this.filmItems) item.userData.hover += ((item === hit ? 1 : 0) - item.userData.hover) * k;
+    for (const item of this.carouselMeshes) item.userData.hover += ((item === hit ? 1 : 0) - item.userData.hover) * k;
   }
 
   dispose() {
@@ -1022,7 +1047,7 @@ export class WellScene {
     for (const { texture } of this.textures.values()) texture.dispose();
     this.presenter?.dispose();
     this.robot?.dispose();
-    for (const video of this.filmVideos) {
+    for (const video of [...this.carousels.values()].flatMap((c) => c.videos)) {
       if (!video) continue;
       video.pause();
       video.removeAttribute("src");

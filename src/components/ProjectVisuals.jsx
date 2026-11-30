@@ -184,3 +184,173 @@ export function DisputeAgentVisual() {
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* ASSISTANT IA : un site web avec son assistant qui répond            */
+/* ------------------------------------------------------------------ */
+
+const AI_LINES = [118, 104, 122, 72]; // largeurs des lignes de la réponse
+
+export function AssistantVisual() {
+  const [ref, inView] = useInView();
+
+  return (
+    <div ref={ref} className={`pv pv-ai ${inView ? "" : "is-paused"}`} aria-hidden="true">
+      <svg viewBox="0 0 400 250" role="presentation">
+        {/* Fenêtre du site */}
+        <rect className="pv-window" x="10" y="8" width="380" height="234" rx="10" />
+        {[24, 36, 48].map((x) => (
+          <circle key={x} className="pv-window-dot" cx={x} cy="22" r="3.2" />
+        ))}
+        <rect className="pv-url" x="66" y="15" width="170" height="14" rx="7" />
+        <text className="pv-mono" x="78" y="25">cyriac-portfolio</text>
+
+        {/* Contenu de la page (squelette) */}
+        <rect className="pv-skel pv-skel-title" x="24" y="46" width="140" height="12" rx="3" />
+        {[68, 80, 92, 104].map((y, i) => (
+          <rect key={y} className="pv-skel" x="24" y={y} width={[150, 132, 146, 96][i]} height="6" rx="3" />
+        ))}
+        <rect className="pv-skel pv-skel-img" x="24" y="122" width="150" height="80" rx="6" />
+        <text className="pv-mono" x="24" y="226">SITE WEB</text>
+
+        {/* Widget de l'assistant */}
+        <rect className="pv-chat" x="196" y="40" width="182" height="190" rx="10" />
+        <circle className="pv-chat-avatar" cx="212" cy="56" r="6" />
+        <text className="pv-mono pv-accent" x="224" y="59">ASSISTANT IA</text>
+        <line className="pv-chat-sep" x1="196" y1="70" x2="378" y2="70" />
+
+        {/* Question du visiteur */}
+        <g className="pv-ai-user">
+          <rect x="246" y="80" width="124" height="22" rx="9" />
+          <text x="308" y="94" textAnchor="middle">Quels sont ses projets ?</text>
+        </g>
+
+        {/* L'assistant écrit… */}
+        <g className="pv-ai-typing">
+          <rect x="208" y="112" width="40" height="18" rx="9" />
+          {[220, 228, 236].map((x, i) => (
+            <circle key={x} cx={x} cy="121" r="2.4" style={{ animationDelay: `${i * 0.15}s` }} />
+          ))}
+        </g>
+
+        {/* Réponse, ligne par ligne */}
+        <g className="pv-ai-answer">
+          <rect className="pv-ai-bubble" x="208" y="112" width="146" height="66" rx="9" />
+          {AI_LINES.map((w, i) => (
+            <rect key={i} className="pv-ai-line" x="218" y={124 + i * 12} width={w} height="5" rx="2.5" style={{ animationDelay: `${i * 0.22}s` }} />
+          ))}
+        </g>
+        <path className="pv-ai-spark" d="M362 112 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" />
+
+        {/* Zone de saisie */}
+        <rect className="pv-chat-input" x="208" y="198" width="158" height="22" rx="11" />
+        <text className="pv-mono" x="220" y="212">Votre question…</text>
+        <circle className="pv-chat-send" cx="355" cy="209" r="7" />
+      </svg>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* AGENT IA : il range les fichiers d'un bureau dans les bons dossiers */
+/* ------------------------------------------------------------------ */
+
+const FOLDERS = [
+  { name: "Documents", x: 70 },
+  { name: "Images", x: 200 },
+  { name: "Factures", x: 330 },
+];
+const FILES = [
+  { type: "DOC", x: 52, y: 48, folder: 0 },
+  { type: "IMG", x: 150, y: 34, folder: 1 },
+  { type: "PDF", x: 262, y: 56, folder: 2 },
+  { type: "IMG", x: 336, y: 36, folder: 1 },
+  { type: "DOC", x: 104, y: 100, folder: 0 },
+  { type: "PDF", x: 296, y: 104, folder: 2 },
+];
+const FOLDER_Y = 186;
+const AGENT_PERIOD = 9; // secondes par cycle complet
+
+// Fenêtre (en % du cycle) pendant laquelle le fichier i est rangé
+const fileWindow = (i) => {
+  const start = 8 + i * 10.5;
+  return { start, end: start + 6.5 };
+};
+
+// Keyframes propres à chaque fichier, à l'agent et aux dossiers
+function agentKeyframes() {
+  let css = "";
+  FILES.forEach((file, i) => {
+    const { start, end } = fileWindow(i);
+    const dx = FOLDERS[file.folder].x - (file.x + 13);
+    const dy = FOLDER_Y + 2 - (file.y + 16);
+    css += `@keyframes pv-ag-f${i} {
+      0%, ${start}% { transform: translate(0, 0) scale(1); opacity: 1; }
+      ${end}% { transform: translate(${dx}px, ${dy}px) scale(0.45); opacity: 1; }
+      ${end + 2}%, 95% { transform: translate(${dx}px, ${dy}px) scale(0.45); opacity: 0; }
+      96% { transform: translate(0, 0) scale(1); opacity: 0; }
+      100% { transform: translate(0, 0) scale(1); opacity: 1; }
+    }\n`;
+  });
+  // L'agent : va chercher chaque fichier puis l'accompagne jusqu'à son dossier
+  const steps = ["0% { transform: translate(200px, 112px); }"];
+  FILES.forEach((file, i) => {
+    const { start, end } = fileWindow(i);
+    steps.push(`${start - 2}% { transform: translate(${file.x + 13}px, ${file.y + 16}px); }`);
+    steps.push(`${start}% { transform: translate(${file.x + 13}px, ${file.y + 16}px); }`);
+    steps.push(`${end}% { transform: translate(${FOLDERS[file.folder].x}px, ${FOLDER_Y - 6}px); }`);
+  });
+  steps.push("78%, 100% { transform: translate(200px, 112px); }");
+  css += `@keyframes pv-ag-orb { ${steps.join(" ")} }\n`;
+  // Les dossiers s'illuminent quand un fichier y arrive
+  FOLDERS.forEach((_, f) => {
+    const hits = FILES.map((file, i) => (file.folder === f ? fileWindow(i).end : null)).filter((v) => v !== null);
+    const frames = ["0%, 100% { opacity: 0; }"];
+    for (const h of hits) frames.push(`${h - 0.5}% { opacity: 0; } ${h + 1}% { opacity: 1; } ${h + 5}% { opacity: 0; }`);
+    css += `@keyframes pv-ag-d${f} { ${frames.join(" ")} }\n`;
+  });
+  return css;
+}
+const AGENT_CSS = agentKeyframes();
+
+export function AgentVisual() {
+  const [ref, inView] = useInView();
+
+  return (
+    <div ref={ref} className={`pv pv-ag ${inView ? "" : "is-paused"}`} aria-hidden="true">
+      <svg viewBox="0 0 400 250" role="presentation">
+        <style>{AGENT_CSS}</style>
+        <text className="pv-mono" x="0" y="14">BUREAU</text>
+        <text className="pv-mono pv-accent" x="400" y="14" textAnchor="end">AGENT IA</text>
+
+        {/* Dossiers */}
+        {FOLDERS.map((folder, f) => (
+          <g key={folder.name} transform={`translate(${folder.x - 34}, ${FOLDER_Y - 20})`}>
+            <path className="pv-folder" d="M0 8 h22 l6 -8 h40 v52 h-68z" />
+            <path className="pv-folder-glow" d="M0 8 h22 l6 -8 h40 v52 h-68z" style={{ animation: `pv-ag-d${f} ${AGENT_PERIOD}s infinite` }} />
+            <text className="pv-mono" x="34" y="66" textAnchor="middle">{folder.name.toUpperCase()}</text>
+          </g>
+        ))}
+
+        {/* Fichiers en vrac */}
+        {FILES.map((file, i) => (
+          <g key={i} className="pv-file-wrap" style={{ animation: `pv-ag-f${i} ${AGENT_PERIOD}s infinite` }}>
+            <g transform={`translate(${file.x}, ${file.y})`}>
+              <path className="pv-file" d="M0 0 h18 l8 8 v24 h-26z" />
+              <rect className={`pv-file-band pv-file-${file.type.toLowerCase()}`} x="0" y="20" width="26" height="8" />
+              <text className="pv-file-label" x="13" y="26.5" textAnchor="middle">{file.type}</text>
+            </g>
+          </g>
+        ))}
+
+        {/* L'agent */}
+        <g className="pv-ag-orb" style={{ animation: `pv-ag-orb ${AGENT_PERIOD}s ease-in-out infinite` }}>
+          <circle r="11" className="pv-ag-orb-halo" />
+          <circle r="5" className="pv-ag-orb-core" />
+        </g>
+
+        <text className="pv-mono pv-ag-done" x="200" y="146" textAnchor="middle">✓ RANGÉ</text>
+      </svg>
+    </div>
+  );
+}

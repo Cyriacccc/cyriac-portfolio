@@ -885,3 +885,20 @@
     font-size: 0.8rem;
   }
 }
+
+/* Fiche projet (agent IA) : technologies */
+.well-info-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.well-info-tags span {
+  padding: 6px 11px;
+  border: 1px solid rgba(255, 210, 127, 0.4);
+  border-radius: 999px;
+  color: #f1ece4;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+}

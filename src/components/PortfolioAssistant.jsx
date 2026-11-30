@@ -37,6 +37,14 @@ export default function PortfolioAssistant({ bubble = true, open, onClose, varia
     if (ouvert) champRef.current?.focus();
   }, [ouvert]);
 
+  // Ouverture demandée ailleurs sur la page (carte du projet « Assistant IA »)
+  useEffect(() => {
+    if (pilote) return undefined;
+    const ouvrir = () => setOuvertInterne(true);
+    window.addEventListener("portfolio-assistant:open", ouvrir);
+    return () => window.removeEventListener("portfolio-assistant:open", ouvrir);
+  }, [pilote]);
+
   if (!ouvert) {
     if (!bubble) return null;
     return (

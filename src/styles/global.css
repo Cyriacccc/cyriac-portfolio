@@ -5582,3 +5582,221 @@ dialog.modal-dialog::backdrop {
     display: none;
   }
 }
+
+/* --- Assistant IA (carte projet) --- */
+
+.pv-window {
+  fill: #101016;
+  stroke: rgba(255, 255, 255, 0.16);
+}
+
+.pv-window-dot {
+  fill: rgba(255, 255, 255, 0.22);
+}
+
+.pv-url {
+  fill: rgba(255, 255, 255, 0.05);
+  stroke: rgba(255, 255, 255, 0.12);
+}
+
+.pv-skel {
+  fill: rgba(255, 255, 255, 0.1);
+}
+
+.pv-skel-title {
+  fill: rgba(255, 92, 32, 0.6);
+}
+
+.pv-skel-img {
+  fill: rgba(255, 255, 255, 0.05);
+  stroke: rgba(255, 255, 255, 0.1);
+}
+
+.pv-chat {
+  fill: #0c1020;
+  stroke: rgba(127, 214, 255, 0.45);
+}
+
+.pv-chat-avatar {
+  fill: #4ff0ff;
+}
+
+.pv-chat-sep {
+  stroke: rgba(127, 214, 255, 0.18);
+}
+
+.pv-chat-input {
+  fill: rgba(255, 255, 255, 0.03);
+  stroke: rgba(127, 214, 255, 0.3);
+}
+
+.pv-chat-send {
+  fill: #4fb7ff;
+}
+
+.pv-ai-user rect {
+  fill: #f1ece4;
+}
+
+.pv-ai-user text {
+  fill: #121216;
+  font-family: var(--mono);
+  font-size: 7.5px;
+}
+
+.pv-ai-typing rect,
+.pv-ai-bubble {
+  fill: rgba(47, 109, 255, 0.18);
+  stroke: rgba(127, 214, 255, 0.4);
+}
+
+.pv-ai-typing circle {
+  fill: #7fd6ff;
+  animation: pv-ai-dot 0.9s ease-in-out infinite;
+}
+
+.pv-ai-line {
+  fill: #bfe9ff;
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: pv-ai-line 8s infinite;
+}
+
+.pv-ai-user {
+  animation: pv-ai-user 8s infinite;
+}
+
+.pv-ai-typing {
+  animation: pv-ai-typing 8s infinite;
+}
+
+.pv-ai-answer {
+  animation: pv-ai-answer 8s infinite;
+}
+
+.pv-ai-spark {
+  fill: #ffd27f;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pv-ai-spark 8s infinite;
+}
+
+@keyframes pv-ai-user {
+  0%, 6% { opacity: 0; transform: translateY(6px); }
+  10%, 90% { opacity: 1; transform: translateY(0); }
+  95%, 100% { opacity: 0; transform: translateY(0); }
+}
+
+@keyframes pv-ai-typing {
+  0%, 15% { opacity: 0; }
+  18%, 33% { opacity: 1; }
+  36%, 100% { opacity: 0; }
+}
+
+@keyframes pv-ai-answer {
+  0%, 35% { opacity: 0; }
+  38%, 90% { opacity: 1; }
+  95%, 100% { opacity: 0; }
+}
+
+@keyframes pv-ai-line {
+  0%, 38% { transform: scaleX(0); }
+  45%, 90% { transform: scaleX(1); }
+  95%, 100% { transform: scaleX(0); }
+}
+
+@keyframes pv-ai-dot {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+
+@keyframes pv-ai-spark {
+  0%, 52% { transform: scale(0) rotate(0deg); opacity: 0; }
+  56% { transform: scale(1.3) rotate(45deg); opacity: 1; }
+  62%, 88% { transform: scale(1) rotate(90deg); opacity: 1; }
+  94%, 100% { transform: scale(0) rotate(90deg); opacity: 0; }
+}
+
+/* --- Agent IA (carte projet) --- */
+
+.pv-folder {
+  fill: rgba(255, 255, 255, 0.05);
+  stroke: rgba(255, 255, 255, 0.28);
+}
+
+.pv-folder-glow {
+  fill: rgba(127, 214, 255, 0.28);
+  stroke: #7fd6ff;
+  opacity: 0;
+}
+
+.pv-file {
+  fill: #e9e6df;
+  stroke: rgba(0, 0, 0, 0.25);
+}
+
+.pv-file-doc { fill: #4f86ff; }
+.pv-file-img { fill: #2fbf8f; }
+.pv-file-pdf { fill: #ff5c4d; }
+
+.pv-file-label {
+  fill: #ffffff;
+  font-family: var(--mono);
+  font-size: 6px;
+  font-weight: 500;
+}
+
+.pv-file-wrap {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.pv-ag-orb-halo {
+  fill: rgba(79, 240, 255, 0.22);
+}
+
+.pv-ag-orb-core {
+  fill: #4ff0ff;
+}
+
+.pv-ag-done {
+  fill: #7fd6ff;
+  font-size: 11px;
+  letter-spacing: 2px;
+  animation: pv-ag-done 9s infinite;
+}
+
+@keyframes pv-ag-done {
+  0%, 74% { opacity: 0; }
+  78%, 92% { opacity: 1; }
+  96%, 100% { opacity: 0; }
+}
+
+/* « Réduire les animations » : réponse affichée, fichiers en place */
+@media (prefers-reduced-motion: reduce) {
+  .pv-ai-user,
+  .pv-ai-answer {
+    opacity: 1;
+  }
+
+  .pv-ai-typing,
+  .pv-ag-orb {
+    display: none;
+  }
+
+  .pv-ag-done {
+    opacity: 1;
+  }
+}
+
+/* Bouton « Essayer l'assistant » : même allure que les liens des cartes */
+button.project-link {
+  padding: 0 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--orange);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}

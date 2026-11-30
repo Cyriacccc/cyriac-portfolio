@@ -7,7 +7,7 @@ import WellAssistant from "../components/WellAssistant";
 import { wellAudio } from "../three/WellAudio";
 import { wellVoice } from "../three/WellVoice";
 import { GithubIcon, LinkedinIcon } from "../components/BrandIcons";
-import { CHAPTERS, FILMS, SCREEN_CHAPTERS, SCREENS } from "../data/well";
+import { CAROUSELS, CHAPTERS, FILMS, SCREEN_CHAPTERS, SCREENS } from "../data/well";
 import "../styles/home3d.css";
 
 /*
@@ -65,24 +65,27 @@ export default function Home3D({ fallback }) {
   const [soundOn, setSoundOn] = useState(false);
   const lastScreenRef = useRef(-1);
   const activeRef = useRef(-1); // rubrique affichée (index dans SCREEN_CHAPTERS)
-  const filmRef = useRef(0);
+  const carouselRef = useRef({ ai: 0, videos: 0 }); // écran au centre de chaque carrousel
   const [chatOpen, setChatOpen] = useState(false);
-  const [filmIndex, setFilmIndex] = useState(0);
+  const [carouselIndex, setCarouselIndex] = useState({ ai: 0, videos: 0 });
+  const [info, setInfo] = useState(null); // fiche d'un projet (agent IA)
   const [bubble, setBubble] = useState(""); // texte de la bulle de CYR-1
   const lastSwipeRef = useRef(0);
 
   const FILM_VOLUME = 0.28;
   const FILM_VOLUME_UNDER_VOICE = 0.08;
 
-  // Changement de film dans le carrousel : glissement + le bonhomme annonce le film
-  const changeFilm = useCallback((index) => {
-    const next = Math.max(0, Math.min(FILMS.length - 1, index));
-    if (next === filmRef.current) return;
-    filmRef.current = next;
-    setFilmIndex(next);
-    sceneRef.current?.setFilm(next);
+  // Changement d'écran dans un carrousel : glissement + le bonhomme l'annonce
+  const changeCarousel = useCallback((name, index) => {
+    const items = CAROUSELS[name];
+    if (!items) return;
+    const next = Math.max(0, Math.min(items.length - 1, index));
+    if (next === carouselRef.current[name]) return;
+    carouselRef.current = { ...carouselRef.current, [name]: next };
+    setCarouselIndex(carouselRef.current);
+    sceneRef.current?.setCarouselIndex(name, next);
     wellAudio.playTransition(next + 2);
-    if (wellAudio.enabled) wellVoice.sayAfter([FILMS[next].title, FILMS[next].subtitle], 900);
+    if (wellAudio.enabled) wellVoice.sayAfter([items[next].title, items[next].subtitle], 900);
   }, []);
 
   // Entrée dans le puits, avec ou sans le son (choix de l'écran d'entrée)
@@ -122,16 +125,36 @@ export default function Home3D({ fallback }) {
         setVideo(target);
       } else if (target.type === "contact") {
         setContactOpen(true);
+      } else if (target.type === "chat") {
+        // l'Assistant IA, c'est CYR-1 : on ouvre la discussion
+        setChatOpen(true);
+        setTimeout(() => scene?.release(), 300);
+      } else if (target.type === "info") {
+        setInfo(target);
       }
     },
     [navigate]
   );
 
-  // Bouton d'un chapitre : animation 3D si la scène est là, sinon action directe
-  const openScreen = (key) => {
+  // Bouton d'un chapitre : animation 3D si la scène est là, sinon action directe.
+  // Rubrique en carrousel (sauf « Mes vidéos », qui ouvre le choix des films) :
+  // c'est l'écran au centre qui se projette.
+  const openScreen = (chapter) => {
+    const key = chapter.screen;
+    if (chapter.carousel && chapter.carousel !== "videos") {
+      const item = CAROUSELS[chapter.carousel][carouselRef.current[chapter.carousel]];
+      if (sceneRef.current) sceneRef.current.launchCarousel(chapter.carousel);
+      else runTarget(item.target);
+      return;
+    }
     const screen = screenOf(key);
     if (sceneRef.current) sceneRef.current.launchKey(key);
     else runTarget(screen.target);
+  };
+
+  const closeInfo = () => {
+    setInfo(null);
+    sceneRef.current?.release();
   };
 
   const closeFilms = () => {
@@ -264,12 +287,12 @@ export default function Home3D({ fallback }) {
             wellAudio.playLaunch();
           },
           onFailure: (reason) => setFailure(reason),
-          films: FILMS,
+          carousels: CAROUSELS,
           onRobot: () => {
             setBubble("");
             setChatOpen((open) => !open);
           },
-          onFilmPick: (index) => changeFilm(index),
+          onCarouselPick: (name, index) => changeCarousel(name, index),
         });
         if (params.has("debug")) window.__well = sceneRef.current;
         setReady(true);
@@ -351,19 +374,21 @@ export default function Home3D({ fallback }) {
     frame = requestAnimationFrame(tick);
 
     // Carrousel des films : flèches du clavier, défilement horizontal (pavé tactile)
-    const isFilms = () => SCREEN_CHAPTERS[activeRef.current]?.screen === "videos";
+    const shownCarousel = () => SCREEN_CHAPTERS[activeRef.current]?.carousel;
     const onKey = (event) => {
-      if (!isFilms()) return;
-      if (event.key === "ArrowRight") changeFilm(filmRef.current + 1);
-      if (event.key === "ArrowLeft") changeFilm(filmRef.current - 1);
+      const name = shownCarousel();
+      if (!name) return;
+      if (event.key === "ArrowRight") changeCarousel(name, carouselRef.current[name] + 1);
+      if (event.key === "ArrowLeft") changeCarousel(name, carouselRef.current[name] - 1);
     };
     let lastWheel = 0;
     const onWheel = (event) => {
-      if (!isFilms() || Math.abs(event.deltaX) < 25 || Math.abs(event.deltaX) < Math.abs(event.deltaY)) return;
+      const name = shownCarousel();
+      if (!name || Math.abs(event.deltaX) < 25 || Math.abs(event.deltaX) < Math.abs(event.deltaY)) return;
       const now = performance.now();
       if (now - lastWheel < 600) return;
       lastWheel = now;
-      changeFilm(filmRef.current + (event.deltaX > 0 ? 1 : -1));
+      changeCarousel(name, carouselRef.current[name] + (event.deltaX > 0 ? 1 : -1));
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("wheel", onWheel, { passive: true });
@@ -385,7 +410,7 @@ export default function Home3D({ fallback }) {
       wellVoice.stop();
       wellVoice.onTalk = null;
     };
-  }, [runTarget, changeFilm]);
+  }, [runTarget, changeCarousel]);
 
   if (useFallback) return fallback;
 
@@ -451,22 +476,27 @@ export default function Home3D({ fallback }) {
 
             {chapter.screen && (
               <div className="well-actions">
-                <button type="button" className="well-link" onClick={() => openScreen(chapter.screen)}>
+                <button type="button" className="well-link" onClick={() => openScreen(chapter)}>
                   {chapter.action}
                 </button>
-                {chapter.screen === "videos" && (
-                  <span className="well-films-nav" role="group" aria-label="Choisir un film">
-                    <button type="button" onClick={() => changeFilm(filmIndex - 1)} disabled={filmIndex === 0} aria-label="Film précédent">
-                      ←
-                    </button>
-                    <span>
-                      {String(filmIndex + 1).padStart(2, "0")} / {String(FILMS.length).padStart(2, "0")} · {FILMS[filmIndex].title}
+                {chapter.carousel && (() => {
+                  const name = chapter.carousel;
+                  const items = CAROUSELS[name];
+                  const index = carouselIndex[name];
+                  return (
+                    <span className="well-films-nav" role="group" aria-label={name === "videos" ? "Choisir un film" : "Choisir un projet"}>
+                      <button type="button" onClick={() => changeCarousel(name, index - 1)} disabled={index === 0} aria-label="Précédent">
+                        ←
+                      </button>
+                      <span>
+                        {String(index + 1).padStart(2, "0")} / {String(items.length).padStart(2, "0")} · {items[index].title}
+                      </span>
+                      <button type="button" onClick={() => changeCarousel(name, index + 1)} disabled={index === items.length - 1} aria-label="Suivant">
+                        →
+                      </button>
                     </span>
-                    <button type="button" onClick={() => changeFilm(filmIndex + 1)} disabled={filmIndex === FILMS.length - 1} aria-label="Film suivant">
-                      →
-                    </button>
-                  </span>
-                )}
+                  );
+                })()}
                 {chapter.download && (
                   <a href="/CV-Cyriac-Dupouey.pdf" download="CV-Cyriac-Dupouey.pdf" className="well-link well-link-quiet">
                     Télécharger
@@ -574,7 +604,7 @@ export default function Home3D({ fallback }) {
             <div className="well-panel-inner">
               <div className="well-panel-head">
                 <div>
-                  <span className="well-kicker">06 — Créatif</span>
+                  <span className="well-kicker">07 — Créatif</span>
                   <p className="well-panel-title">Mes vidéos</p>
                 </div>
                 <button type="button" onClick={closeFilms} aria-label="Fermer">
@@ -589,6 +619,44 @@ export default function Home3D({ fallback }) {
                     <span className="well-film-sub">{film.subtitle}</span>
                   </button>
                 ))}
+              </div>
+            </div>
+          </Modal>
+        )}
+      </AnimatePresence>
+
+      {/* Fiche d'un projet (agent IA) */}
+      <AnimatePresence>
+        {info && (
+          <Modal
+            className="well-panel"
+            label={info.title}
+            onClose={closeInfo}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.35 }}
+          >
+            <div className="well-panel-inner">
+              <div className="well-panel-head">
+                <div>
+                  <span className="well-kicker">{info.kicker}</span>
+                  <p className="well-panel-title">{info.title}</p>
+                </div>
+                <button type="button" onClick={closeInfo} aria-label="Fermer">
+                  <X size={22} />
+                </button>
+              </div>
+              <p className="well-text">{info.text}</p>
+              <div className="well-info-tags">
+                {info.tags.map((tag) => (
+                  <span key={tag}>{tag}</span>
+                ))}
+              </div>
+              <div className="well-actions">
+                <a href="/classique#ai-projects" className="well-link">
+                  Voir dans la version classique <span aria-hidden="true">→</span>
+                </a>
               </div>
             </div>
           </Modal>
@@ -610,7 +678,7 @@ export default function Home3D({ fallback }) {
             <div className="well-panel-inner">
               <div className="well-panel-head">
                 <div>
-                  <span className="well-kicker">07 — Contact</span>
+                  <span className="well-kicker">08 — Contact</span>
                   <p className="well-panel-title">Me contacter</p>
                 </div>
                 <button type="button" onClick={closeContact} aria-label="Fermer">
